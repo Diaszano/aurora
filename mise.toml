@@ -25,6 +25,7 @@ run = [
   "go vet ./...",
   "go mod tidy -diff",
   "vxc lint -full-parse .",
+  "actionlint",
   "shellcheck scripts/*.sh hooks/*.sh",
   "bash scripts/test-git-rules.sh",
 ]

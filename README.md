@@ -53,4 +53,4 @@ mise run ci                  # tudo o que o CI roda; não gasta tokens
 mise run plugin-validate     # precisa do Claude Code
 ```
 
-Para usar uma mudança no plugin, aumente `version` em `.claude-plugin/plugin.json` e rode `claude plugin marketplace update orq && claude plugin update orq@orq`. Para uma mudança no comando, refaça o `go build`.
+O release grava a versão em `.claude-plugin/plugin.json`. Depois de um release, rode `claude plugin marketplace update orq && claude plugin update orq@orq` e refaça o `go build` a partir da tag nova.
