@@ -1,0 +1,11 @@
+{
+  "name": "orq",
+  "owner": { "name": "Diaszano" },
+  "plugins": [
+    {
+      "name": "orq",
+      "source": "./",
+      "description": "Modo orquestrador para o Claude Code: um modelo pensa e delega, outro executa e outro revisa."
+    }
+  ]
+}

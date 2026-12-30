@@ -1,0 +1,7 @@
+{
+  "name": "orq",
+  "version": "0.1.0",
+  "description": "Modo orquestrador para o Claude Code: um modelo pensa e delega, outro executa e outro revisa.",
+  "author": { "name": "Diaszano" },
+  "repository": "https://github.com/Diaszano/orq"
+}
