@@ -34,7 +34,7 @@ O plugin leva a skill, os agentes e o hook. O comando `orq` do terminal é o bin
 
 ## Como funciona
 
-1. O comando `orq` (`cmd/orq`) separa os modelos, define `ORQ_EXECUTOR` e `ORQ_REVIEWER` e abre o `claude` com os outros argumentos intactos.
+1. O comando `orq` (`cmd/orq`) separa os modelos, define `ORQ_EXECUTOR` e `ORQ_REVIEWER` e abre o `claude` com os outros argumentos intactos. Sem orquestrador escolhido, o modelo vai em `ANTHROPIC_MODEL`, para que subcomandos e um `--model` do usuário continuem funcionando. O `orq` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
 2. `hooks/session-start.sh` vê essas variáveis e injeta as regras de `skills/orq/SKILL.md`. Sem elas, não faz nada: o `claude` normal não muda.
 3. O orquestrador delega para `orq:executor`, `orq:reviewer` e `orq:assistant`, passando o modelo escolhido.
 
@@ -47,8 +47,10 @@ O plugin leva a skill, os agentes e o hook. O comando `orq` do terminal é o bin
 ## Desenvolvimento
 
 ```bash
-go test ./...                # não gasta tokens
-claude plugin validate .
+mise install                 # ferramentas do mise.toml
+mise run hooks               # instala os hooks de git, uma vez por clone
+mise run ci                  # tudo o que o CI roda; não gasta tokens
+mise run plugin-validate     # precisa do Claude Code
 ```
 
 Para usar uma mudança no plugin, aumente `version` em `.claude-plugin/plugin.json` e rode `claude plugin marketplace update orq && claude plugin update orq@orq`. Para uma mudança no comando, refaça o `go build`.
