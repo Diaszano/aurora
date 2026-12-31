@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   gate:
-    runs-on: "ubuntu-latest"
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["ubuntu-latest"]') }}
     timeout-minutes: 5
     outputs:
       eligible: ${{ steps.check.outputs.eligible }}
@@ -80,7 +80,7 @@ jobs:
     if: needs.gate.outputs.eligible == 'true'
     uses: Diaszano/workflows/.github/workflows/release.yml@v2
     with:
-      runs-on: "ubuntu-latest"
+      runs-on: ${{ vars.RUNNER_LABELS || 'ubuntu-latest' }}
       expected-sha: ${{ needs.gate.outputs.expected-sha }}
       verify: mise run ci
     secrets:
@@ -92,7 +92,7 @@ jobs:
     if: ${{ !cancelled() && needs.gate.outputs.expected-sha != '' && needs.release.result != 'failure' && needs.release.outputs.released != 'true' }}
     uses: Diaszano/workflows/.github/workflows/prerelease.yml@v2
     with:
-      runs-on: "ubuntu-latest"
+      runs-on: ${{ vars.RUNNER_LABELS || 'ubuntu-latest' }}
       sha: ${{ needs.gate.outputs.expected-sha }}
     secrets:
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

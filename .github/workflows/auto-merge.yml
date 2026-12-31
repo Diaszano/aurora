@@ -15,7 +15,7 @@ jobs:
   auto-merge:
     uses: Diaszano/workflows/.github/workflows/auto-merge.yml@v2
     with:
-      runs-on: "ubuntu-latest"
+      runs-on: ${{ vars.RUNNER_LABELS || 'ubuntu-latest' }}
     secrets:
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}

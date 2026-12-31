@@ -16,7 +16,7 @@ jobs:
   update:
     uses: Diaszano/workflows/.github/workflows/mise-tools.yml@v2
     with:
-      runs-on: "ubuntu-latest"
+      runs-on: ${{ vars.RUNNER_LABELS || 'ubuntu-latest' }}
       validate: mise run ci
     secrets:
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

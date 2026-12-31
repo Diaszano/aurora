@@ -18,7 +18,7 @@ permissions:
 jobs:
   pr-checks:
     if: github.event_name == 'pull_request'
-    runs-on: "ubuntu-latest"
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["ubuntu-latest"]') }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -28,7 +28,7 @@ jobs:
         uses: Diaszano/workflows/actions/pr-checks@v2
 
   quality:
-    runs-on: "ubuntu-latest"
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
