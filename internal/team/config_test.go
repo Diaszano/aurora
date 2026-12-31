@@ -66,7 +66,7 @@ func TestIsModel(t *testing.T) {
 	}
 	for input, want := range cases {
 		if got := IsModel(input); got != want {
-			t.Errorf("IsModel(%q) = %v, want %v", input, got, want)
+			t.Errorf("IsModel(%q) = %v, esperado %v", input, got, want)
 		}
 	}
 }
@@ -80,7 +80,7 @@ func TestGlobalConfig(t *testing.T) {
 	}
 	for _, c := range cases {
 		if got := GlobalConfig(c.xdg, c.home); got != c.want {
-			t.Errorf("GlobalConfig(%q, %q) = %q, want %q", c.xdg, c.home, got, c.want)
+			t.Errorf("GlobalConfig(%q, %q) = %q, esperado %q", c.xdg, c.home, got, c.want)
 		}
 	}
 }
@@ -95,7 +95,7 @@ func TestProjectConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := ProjectConfig(inside); got != filepath.Join(root, ".orq", "config.json") {
-		t.Errorf("with .git directory: %q", got)
+		t.Errorf("com diretório .git: %q", got)
 	}
 
 	file := t.TempDir()
@@ -103,12 +103,12 @@ func TestProjectConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := ProjectConfig(file); got != filepath.Join(file, ".orq", "config.json") {
-		t.Errorf("with .git file: %q", got)
+		t.Errorf("com arquivo .git: %q", got)
 	}
 
 	bare := t.TempDir()
 	if got := ProjectConfig(bare); got != filepath.Join(bare, ".orq", "config.json") {
-		t.Errorf("without .git: %q", got)
+		t.Errorf("sem .git: %q", got)
 	}
 }
 
@@ -120,7 +120,7 @@ func TestLoad(t *testing.T) {
 
 	cfg, err = Load(filepath.Join(t.TempDir(), "missing.json"))
 	if err != nil || cfg.Preset != "" {
-		t.Errorf("missing file = %+v, %v", cfg, err)
+		t.Errorf("arquivo ausente = %+v, %v", cfg, err)
 	}
 
 	cfg, err = Load(writeConfig(t, exampleConfig))
@@ -151,9 +151,9 @@ func TestLoadErrors(t *testing.T) {
 	for _, content := range cases {
 		path := writeConfig(t, content)
 		if _, err := Load(path); err == nil {
-			t.Errorf("Load(%q) did not fail", content)
+			t.Errorf("Load(%q) não falhou", content)
 		} else if !strings.Contains(err.Error(), path) {
-			t.Errorf("Load(%q) error without the path: %v", content, err)
+			t.Errorf("Load(%q) sem o caminho no erro: %v", content, err)
 		}
 	}
 }
@@ -168,24 +168,24 @@ func TestResolve(t *testing.T) {
 		global  Config
 		want    Preset
 	}{
-		{"nothing set", "", nil, empty, empty, presetDefaults()},
-		{"preset from argument", "barato", nil, empty, empty, presetCheap()},
+		{"nada definido", "", nil, empty, empty, presetDefaults()},
+		{"preset do argumento", "barato", nil, empty, empty, presetCheap()},
 		{
-			"global picks barato, project picks padrao",
+			"global escolhe barato, projeto escolhe padrao",
 			"", nil,
 			Config{Preset: "padrao"},
 			Config{Preset: "barato"},
 			presetDefaults(),
 		},
 		{
-			"project picks barato, argument is padrao",
+			"projeto escolhe barato, argumento é padrao",
 			"padrao", nil,
 			Config{Preset: "barato"},
 			empty,
 			presetDefaults(),
 		},
 		{
-			"global and project change the oracle of padrao",
+			"global e projeto mudam o oracle do padrao",
 			"",
 			nil,
 			Config{Presets: map[string]Preset{"padrao": {"oracle": {Effort: "low"}}}},
@@ -195,27 +195,27 @@ func TestResolve(t *testing.T) {
 			with(presetDefaults(), "oracle", Choice{Model: "fable", Effort: "low"}),
 		},
 		{
-			"flag changes the model and drops the effort",
+			"flag troca o modelo e descarta o esforço",
 			"",
 			Preset{"oracle": {Model: "sonnet"}},
 			empty, empty,
 			with(presetDefaults(), "oracle", Choice{Model: "sonnet"}),
 		},
 		{
-			"flag with the same model keeps the effort",
+			"flag com o mesmo modelo mantém o esforço",
 			"",
 			Preset{"oracle": {Model: "opus"}},
 			empty, empty,
 			presetDefaults(),
 		},
 		{
-			"user preset from global completes with padrao",
+			"preset do usuário vindo do global completa com padrao",
 			"meu", nil, empty,
 			Config{Presets: map[string]Preset{"meu": {"executor": {Model: "haiku"}}}},
 			with(presetDefaults(), "executor", Choice{Model: "haiku"}),
 		},
 		{
-			"project preset does not inherit a global change to padrao",
+			"preset do projeto não herda mudança global do padrao",
 			"",
 			nil,
 			Config{
@@ -233,7 +233,7 @@ func TestResolve(t *testing.T) {
 			continue
 		}
 		if !maps.Equal(got, c.want) {
-			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+			t.Errorf("%s: %+v, esperado %+v", c.name, got, c.want)
 		}
 	}
 }
@@ -245,7 +245,7 @@ func TestResolveDoesNotMutate(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !maps.Equal(flags, flagsBefore) {
-		t.Errorf("flags changed: %+v", flags)
+		t.Errorf("flags mudaram: %+v", flags)
 	}
 
 	got, err := Resolve("", Preset{"executor": {Model: "haiku"}}, Config{}, Config{})
@@ -254,7 +254,7 @@ func TestResolveDoesNotMutate(t *testing.T) {
 	}
 	want := with(presetDefaults(), "executor", Choice{Model: "haiku"})
 	if !maps.Equal(got, want) {
-		t.Errorf("second resolve = %+v, want %+v", got, want)
+		t.Errorf("segunda resolução = %+v, esperado %+v", got, want)
 	}
 
 	got, err = Resolve("", nil, Config{}, Config{})
@@ -262,20 +262,20 @@ func TestResolveDoesNotMutate(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !maps.Equal(got, presetDefaults()) {
-		t.Errorf("third resolve sees earlier changes: %+v", got)
+		t.Errorf("terceira resolução viu mudanças anteriores: %+v", got)
 	}
 }
 
 func TestResolveUnknownPreset(t *testing.T) {
 	_, err := Resolve("nenhum", nil, Config{}, Config{})
 	if err == nil || !strings.Contains(err.Error(), "--preset") {
-		t.Errorf("argument: %v", err)
+		t.Errorf("argumento: %v", err)
 	}
 
 	project := Config{Preset: "nenhum", Path: "/p/.orq/config.json"}
 	_, err = Resolve("", nil, project, Config{})
 	if err == nil || !strings.Contains(err.Error(), "/p/.orq/config.json") {
-		t.Errorf("project: %v", err)
+		t.Errorf("projeto: %v", err)
 	}
 
 	global := Config{Preset: "nenhum", Path: "/g/config.json"}
@@ -291,7 +291,7 @@ func TestFormat(t *testing.T) {
 		t.Errorf("Format = %q", got)
 	}
 	if !IsFormatted(want) {
-		t.Errorf("IsFormatted rejected the correct format")
+		t.Errorf("IsFormatted rejeitou o formato correto")
 	}
 	rejected := []string{
 		"",
@@ -301,7 +301,7 @@ func TestFormat(t *testing.T) {
 	}
 	for _, s := range rejected {
 		if IsFormatted(s) {
-			t.Errorf("IsFormatted(%q) accepted", s)
+			t.Errorf("IsFormatted(%q) aceitou", s)
 		}
 	}
 }

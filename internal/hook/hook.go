@@ -27,30 +27,25 @@ func Run(stdin io.Reader, stdout io.Writer) error {
 	if in.HookEventName != "SessionStart" {
 		return nil
 	}
-	executor, err := envx.GetOr("ORQ_EXECUTOR", "")
+	value, err := envx.GetOr("ORQ_TEAM", "")
 	if err != nil {
 		return err
 	}
-	reviewer, err := envx.GetOr("ORQ_REVIEWER", "opus")
-	if err != nil {
-		return err
-	}
-	if !team.IsAlias(executor) || !team.IsAlias(reviewer) {
+	if !team.IsFormatted(value) {
 		return nil
 	}
 
-	args := executor + " " + reviewer
 	opening := fmt.Sprintf(
-		"The user opened this session with `orq`. This is equivalent to running `/orq %s` now, and it replaces any earlier `/orq` choice.",
-		args,
+		"The user opened this session with `orq`. Orchestrator mode is on with this team: %s. This replaces any earlier `/orq` choice.",
+		value,
 	)
 	if in.Source == "compact" {
 		opening = fmt.Sprintf(
-			"The user opened this session with `orq`, equivalent to `/orq %s`. If they later ran `/orq` with other models or `off`, that later choice wins over the arguments below.",
-			args,
+			"The user opened this session with `orq`, with this team: %s. If they later ran `/orq` with other models or `off`, that later choice wins over the team below.",
+			value,
 		)
 	}
 	_, rest, _ := strings.Cut(orq.Skill, "\n---\n")
-	_, err = io.WriteString(stdout, opening+"\n\n"+strings.ReplaceAll(rest, "$ARGUMENTS", args))
+	_, err = io.WriteString(stdout, opening+"\n"+strings.ReplaceAll(rest, "$ARGUMENTS", ""))
 	return err
 }

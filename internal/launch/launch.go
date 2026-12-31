@@ -4,6 +4,7 @@ package launch
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -13,21 +14,29 @@ import (
 )
 
 type launch struct {
-	orchestrator string
-	executor     string
-	reviewer     string
-	args         []string
+	preset string
+	flags  team.Preset
+	args   []string
 }
 
-func isOrchestrator(s string) bool { return team.IsAlias(s) || strings.HasPrefix(s, "claude-") }
+var roleFlags = map[string]string{
+	"--orquestrador": team.Orchestrator,
+	"--explorer":     "explorer",
+	"--oracle":       "oracle",
+	"--reviewer":     "oracle",
+	"--designer":     "designer",
+	"--executor":     "executor",
+}
 
 func parse(args []string) (launch, error) {
-	l := launch{executor: "sonnet", reviewer: "opus"}
+	l := launch{flags: team.Preset{}}
 
-	if len(args) > 0 && isOrchestrator(args[0]) {
-		l.orchestrator, args = args[0], args[1:]
-		if len(args) > 0 && team.IsAlias(args[0]) {
-			l.executor, args = args[0], args[1:]
+	if len(args) > 0 && team.IsModel(args[0]) {
+		l.flags[team.Orchestrator] = team.Choice{Model: args[0]}
+		args = args[1:]
+		if len(args) > 0 && team.IsModel(args[0]) {
+			l.flags["executor"] = team.Choice{Model: args[0]}
+			args = args[1:]
 		}
 	}
 
@@ -40,41 +49,52 @@ func parse(args []string) (launch, error) {
 		args = args[1:]
 
 		name, value, hasValue := strings.Cut(arg, "=")
-		var target *string
-		valid := team.IsAlias
-		switch name {
-		case "--orquestrador":
-			target, valid = &l.orchestrator, isOrchestrator
-		case "--executor":
-			target = &l.executor
-		case "--reviewer":
-			target = &l.reviewer
-		default:
+		if name == "--agents" {
+			return launch{}, errors.New(
+				"o orq já define --agents com o time; para usar os teus agentes, abra o claude direto",
+			)
+		}
+		if name != "--preset" && roleFlags[name] == "" {
 			l.args = append(l.args, arg)
 			continue
 		}
 		if !hasValue && len(args) > 0 {
 			value, args = args[0], args[1:]
 		}
-		if !valid(value) {
+		if name == "--preset" {
+			if value == "" {
+				return launch{}, errors.New("--preset precisa de um nome de preset")
+			}
+			l.preset = value
+			continue
+		}
+		if !team.IsModel(value) {
 			return launch{}, fmt.Errorf(
-				"modelo inválido para %s: %q (use %s)",
+				"modelo inválido para %s: %q (use %s, ou um ID que comece com claude-)",
 				name,
 				value,
 				strings.Join(team.Aliases, ", "),
 			)
 		}
-		*target = value
+		l.flags[roleFlags[name]] = team.Choice{Model: value}
 	}
 	return l, nil
 }
 
-func (l launch) command() ([]string, []string) {
-	env := []string{"ORQ_EXECUTOR=" + l.executor, "ORQ_REVIEWER=" + l.reviewer}
-	if l.orchestrator != "" {
-		return append([]string{"--model", l.orchestrator}, l.args...), env
+func (l launch) command(p team.Preset) ([]string, []string, error) {
+	agents, err := team.AgentsJSON(p)
+	if err != nil {
+		return nil, nil, err
 	}
-	return l.args, append(env, "ANTHROPIC_MODEL=opus")
+	args := []string{"--agents", agents}
+	env := []string{"ORQ_TEAM=" + team.Format(p)}
+	model := p[team.Orchestrator].Model
+	if l.flags[team.Orchestrator].Model != "" {
+		args = append(args, "--model", model)
+	} else {
+		env = append(env, "ANTHROPIC_MODEL="+model)
+	}
+	return append(args, l.args...), env, nil
 }
 
 // MergeEnv devolve base com as variáveis de extra no lugar das que tiverem a mesma chave.
@@ -89,9 +109,36 @@ func MergeEnv(base, extra []string) []string {
 	return append(merged, extra...)
 }
 
+func envValue(environ []string, key string) string {
+	for _, kv := range slices.Backward(environ) {
+		if k, v, ok := strings.Cut(kv, "="); ok && k == key {
+			return v
+		}
+	}
+	return ""
+}
+
 // Run interpreta os argumentos do orq e troca o processo pelo claude, com o ambiente environ.
 func Run(cliArgs, environ []string) error {
 	l, err := parse(cliArgs)
+	if err != nil {
+		return err
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	global, err := team.Load(
+		team.GlobalConfig(envValue(environ, "XDG_CONFIG_HOME"), envValue(environ, "HOME")),
+	)
+	if err != nil {
+		return err
+	}
+	project, err := team.Load(team.ProjectConfig(dir))
+	if err != nil {
+		return err
+	}
+	p, err := team.Resolve(l.preset, l.flags, project, global)
 	if err != nil {
 		return err
 	}
@@ -99,6 +146,9 @@ func Run(cliArgs, environ []string) error {
 	if err != nil {
 		return errors.New("não encontrei o comando claude no PATH")
 	}
-	args, env := l.command()
+	args, env, err := l.command(p)
+	if err != nil {
+		return err
+	}
 	return syscall.Exec(claude, append([]string{"claude"}, args...), MergeEnv(environ, env))
 }

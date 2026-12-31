@@ -17,13 +17,21 @@ Uso:
   orq [orquestrador [executor]] [opções] [argumentos do claude]
 
 Opções:
-  --orquestrador <modelo>   quem pensa e delega (padrão: opus)
-  --executor <modelo>       quem implementa (padrão: sonnet)
-  --reviewer <modelo>       quem revisa (padrão: opus)
+  --preset <nome>           time do preset: padrao ou barato, ou um da config (padrão: padrao)
+  --orquestrador <modelo>   quem pensa e delega
+  --explorer <modelo>       busca no código e na documentação
+  --oracle <modelo>         arquitetura, debug difícil e review
+  --reviewer <modelo>       sinônimo de --oracle; vale o último dos dois
+  --designer <modelo>       interface e UX, com implementação
+  --executor <modelo>       implementação, tarefas mecânicas e testes
   -h, --help                mostra esta ajuda
   -v, --version             mostra a versão do orq
 
-Modelos: fable, opus, sonnet e haiku. O orquestrador também aceita um ID completo, como claude-opus-5-6.
+Modelos: fable, opus, sonnet e haiku. Todos aceitam também um ID completo, como claude-opus-5-6.
+Configuração: ~/.config/orq/config.json (global) e .orq/config.json na raiz do repositório (projeto). As opções vencem a config.
+Exemplos:
+  orq --preset barato
+  orq --oracle fable --executor claude-sonnet-5-5
 O resto vai intacto para o claude. Para a ajuda e a versão dele, use claude --help e claude --version.
 `
 

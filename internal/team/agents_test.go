@@ -29,7 +29,7 @@ func TestAgentsMatchDefaultPreset(t *testing.T) {
 			t.Errorf("%s: name = %q", role, front["name"])
 		}
 		if front["description"] == "" {
-			t.Errorf("%s: empty description", role)
+			t.Errorf("%s: descrição vazia", role)
 		}
 		if front["model"] != defaults[role].Model || front["effort"] != defaults[role].Effort {
 			t.Errorf("%s: frontmatter %q/%q, padrao %q/%q",
@@ -74,34 +74,34 @@ func TestAgentsJSON(t *testing.T) {
 		t.Errorf("oracle disallowedTools = %v", oracle["disallowedTools"])
 	}
 	if _, ok := agents["orq:explorer"]["effort"]; ok {
-		t.Errorf("explorer has effort: %v", agents["orq:explorer"])
+		t.Errorf("explorer tem effort: %v", agents["orq:explorer"])
 	}
 	if _, ok := agents["orq:executor"]["disallowedTools"]; ok {
-		t.Errorf("executor has disallowedTools")
+		t.Errorf("executor tem disallowedTools")
 	}
 
 	for name, a := range agents {
 		desc, _ := a["description"].(string)
 		prompt, _ := a["prompt"].(string)
 		if desc == "" || prompt == "" {
-			t.Errorf("%s without description or prompt", name)
+			t.Errorf("%s sem descrição ou prompt", name)
 		}
 		if strings.Contains(prompt, "---") || strings.Contains(prompt, "model:") {
-			t.Errorf("%s: prompt leaks frontmatter", name)
+			t.Errorf("%s: prompt vaza o frontmatter", name)
 		}
 	}
 }
 
 func TestParseAgent(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"missing opening", "name: x\n---\nbody", "sem frontmatter"},
-		{"missing closing", "---\nname: x\nbody", "sem fechamento"},
-		{"line without separator", "---\nname x\n---\nbody", `"name x"`},
+		{"sem abertura", "name: x\n---\nbody", "sem frontmatter"},
+		{"sem fechamento", "---\nname: x\nbody", "sem fechamento"},
+		{"linha sem separador", "---\nname x\n---\nbody", `"name x"`},
 	}
 	for _, c := range cases {
 		_, _, err := parseAgent(c.src)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: error %v, want it to contain %q", c.name, err, c.want)
+			t.Errorf("%s: erro %v, esperado conter %q", c.name, err, c.want)
 		}
 	}
 }
@@ -113,4 +113,21 @@ func anyToStrings(xs []any) []string {
 		out = append(out, s)
 	}
 	return out
+}
+
+func TestAgentFiles(t *testing.T) {
+	entries, err := os.ReadDir(filepath.Join("..", "..", "plugin", "agents"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, strings.TrimSuffix(e.Name(), ".md"))
+	}
+	want := slices.Clone(Roles)
+	slices.Sort(names)
+	slices.Sort(want)
+	if !slices.Equal(names, want) {
+		t.Errorf("plugin/agents = %q, esperado um arquivo por papel: %q", names, want)
+	}
 }
