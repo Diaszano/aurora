@@ -2,111 +2,48 @@
 package main
 
 import (
-	"errors"
 	"fmt"
+	"io"
 	"os"
-	"os/exec"
-	"slices"
-	"strings"
-	"syscall"
+
+	"github.com/Diaszano/orq"
+	"github.com/Diaszano/orq/internal/launch"
 )
 
-var aliases = []string{"fable", "opus", "sonnet", "haiku"}
+const usage = `orq abre o Claude Code em modo orquestrador.
 
-type launch struct {
-	orchestrator string
-	executor     string
-	reviewer     string
-	args         []string
-}
+Uso:
+  orq [orquestrador [executor]] [opções] [argumentos do claude]
 
-func isAlias(s string) bool { return slices.Contains(aliases, s) }
+Opções:
+  --orquestrador <modelo>   quem pensa e delega (padrão: opus)
+  --executor <modelo>       quem implementa (padrão: sonnet)
+  --reviewer <modelo>       quem revisa (padrão: opus)
+  -h, --help                mostra esta ajuda
+  -v, --version             mostra a versão do orq
 
-func isOrchestrator(s string) bool { return isAlias(s) || strings.HasPrefix(s, "claude-") }
+Modelos: fable, opus, sonnet e haiku. O orquestrador também aceita um ID completo, como claude-opus-5-6.
+O resto vai intacto para o claude. Para a ajuda e a versão dele, use claude --help e claude --version.
+`
 
-func parse(args []string) (launch, error) {
-	l := launch{executor: "sonnet", reviewer: "opus"}
-
-	if len(args) > 0 && isOrchestrator(args[0]) {
-		l.orchestrator, args = args[0], args[1:]
-		if len(args) > 0 && isAlias(args[0]) {
-			l.executor, args = args[0], args[1:]
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "--help", "-h":
+			fmt.Fprint(stdout, usage)
+			return 0
+		case "--version", "-v":
+			fmt.Fprintln(stdout, "orq", orq.Version())
+			return 0
 		}
 	}
-
-	for len(args) > 0 {
-		arg := args[0]
-		if arg == "--" {
-			l.args = append(l.args, args...)
-			break
-		}
-		args = args[1:]
-
-		name, value, hasValue := strings.Cut(arg, "=")
-		var target *string
-		valid := isAlias
-		switch name {
-		case "--orquestrador":
-			target, valid = &l.orchestrator, isOrchestrator
-		case "--executor":
-			target = &l.executor
-		case "--reviewer":
-			target = &l.reviewer
-		default:
-			l.args = append(l.args, arg)
-			continue
-		}
-		if !hasValue && len(args) > 0 {
-			value, args = args[0], args[1:]
-		}
-		if !valid(value) {
-			return launch{}, fmt.Errorf(
-				"modelo inválido para %s: %q (use %s)",
-				name,
-				value,
-				strings.Join(aliases, ", "),
-			)
-		}
-		*target = value
+	if err := launch.Run(args, os.Environ()); err != nil {
+		fmt.Fprintln(stderr, "orq:", err)
+		return 2
 	}
-	return l, nil
-}
-
-func (l launch) command() ([]string, []string) {
-	env := []string{"ORQ_EXECUTOR=" + l.executor, "ORQ_REVIEWER=" + l.reviewer}
-	if l.orchestrator != "" {
-		return append([]string{"--model", l.orchestrator}, l.args...), env
-	}
-	return l.args, append(env, "ANTHROPIC_MODEL=opus")
-}
-
-func mergeEnv(base, extra []string) []string {
-	merged := slices.DeleteFunc(slices.Clone(base), func(kv string) bool {
-		key, _, _ := strings.Cut(kv, "=")
-		return slices.ContainsFunc(
-			extra,
-			func(e string) bool { return strings.HasPrefix(e, key+"=") },
-		)
-	})
-	return append(merged, extra...)
-}
-
-func run(cliArgs []string) error {
-	l, err := parse(cliArgs)
-	if err != nil {
-		return err
-	}
-	claude, err := exec.LookPath("claude")
-	if err != nil {
-		return errors.New("não encontrei o comando claude no PATH")
-	}
-	args, env := l.command()
-	return syscall.Exec(claude, append([]string{"claude"}, args...), mergeEnv(os.Environ(), env))
+	return 0
 }
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "orq:", err)
-		os.Exit(2)
-	}
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
