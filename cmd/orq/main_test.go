@@ -1,12 +1,48 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"slices"
 	"strings"
 	"testing"
 )
+
+func TestRunErrors(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	if err := run([]string{"--executor", "gpt"}); err == nil ||
+		!strings.Contains(err.Error(), "modelo inválido") {
+		t.Errorf("modelo inválido: err = %v", err)
+	}
+	if err := run(
+		nil,
+	); err == nil ||
+		!strings.Contains(err.Error(), "não encontrei o comando claude") {
+		t.Errorf("sem claude no PATH: err = %v", err)
+	}
+}
+
+func TestRunExecsClaude(t *testing.T) {
+	if os.Getenv("ORQ_TEST_EXEC") == "1" {
+		t.Fatal(run([]string{"fable", "haiku", "-p", "faz isso"}))
+	}
+	dir := t.TempDir()
+	script := "#!/bin/sh\nprintf '%s\\n' \"$ORQ_EXECUTOR\" \"$ORQ_REVIEWER\" \"$@\"\nexit 7\n"
+	if err := os.WriteFile(dir+"/claude", []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestRunExecsClaude$")
+	cmd.Env = mergeEnv(os.Environ(), []string{"ORQ_TEST_EXEC=1", "PATH=" + dir})
+	out, err := cmd.Output()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 7 {
+		t.Fatalf("o código de saída do claude deveria passar intacto: %v", err)
+	}
+	if want := "haiku\nopus\n--model\nfable\n-p\nfaz isso\n"; string(out) != want {
+		t.Errorf("saída = %q, esperado %q", out, want)
+	}
+}
 
 func TestCommand(t *testing.T) {
 	const opus = "ANTHROPIC_MODEL=opus"
@@ -19,7 +55,16 @@ func TestCommand(t *testing.T) {
 		{"padrões", nil, nil, []string{"ORQ_EXECUTOR=sonnet", "ORQ_REVIEWER=opus", opus}},
 		{
 			"opções nomeadas",
-			[]string{"--orquestrador", "sonnet", "--executor", "haiku", "--reviewer", "sonnet", "--resume", "abc"},
+			[]string{
+				"--orquestrador",
+				"sonnet",
+				"--executor",
+				"haiku",
+				"--reviewer",
+				"sonnet",
+				"--resume",
+				"abc",
+			},
 			[]string{"--model", "sonnet", "--resume", "abc"},
 			[]string{"ORQ_EXECUTOR=haiku", "ORQ_REVIEWER=sonnet"},
 		},
@@ -128,7 +173,13 @@ func TestSessionStartHook(t *testing.T) {
 		t.Error("ao abrir, a escolha do orq deveria valer")
 	}
 
-	if out := hook(`{"source": "compact"}`, "ORQ_EXECUTOR=haiku"); !strings.Contains(out, "later choice wins") {
+	if out := hook(
+		`{"source": "compact"}`,
+		"ORQ_EXECUTOR=haiku",
+	); !strings.Contains(
+		out,
+		"later choice wins",
+	) {
 		t.Error("após compactar, um /orq posterior deveria vencer")
 	}
 }
