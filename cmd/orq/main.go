@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/Diaszano/orq"
+	"github.com/Diaszano/orq/internal/hook"
 	"github.com/Diaszano/orq/internal/launch"
 )
 
@@ -26,9 +27,15 @@ Modelos: fable, opus, sonnet e haiku. O orquestrador também aceita um ID comple
 O resto vai intacto para o claude. Para a ajuda e a versão dele, use claude --help e claude --version.
 `
 
-func run(args []string, stdout, stderr io.Writer) int {
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "hook":
+			if err := hook.Run(stdin, stdout); err != nil {
+				fmt.Fprintln(stderr, "orq:", err)
+				return 1
+			}
+			return 0
 		case "--help", "-h":
 			fmt.Fprint(stdout, usage)
 			return 0
@@ -45,5 +52,5 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

@@ -1,13 +1,14 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Diaszano/orq"
-	"github.com/Diaszano/orq/internal/launch"
 )
 
 func TestRunOwnCommands(t *testing.T) {
@@ -23,7 +24,7 @@ func TestRunOwnCommands(t *testing.T) {
 	}
 	for _, tt := range tests {
 		var stdout, stderr strings.Builder
-		if code := run([]string{tt.arg}, &stdout, &stderr); code != 0 {
+		if code := run([]string{tt.arg}, strings.NewReader(""), &stdout, &stderr); code != 0 {
 			t.Errorf("%s: código = %d, stderr = %q", tt.arg, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), tt.want) {
@@ -36,54 +37,77 @@ func TestRunPassesThrough(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	for _, args := range [][]string{nil, {"-p", "--version"}, {"-p", "--help"}, {"-p", "hook"}} {
 		var stdout, stderr strings.Builder
-		code := run(args, &stdout, &stderr)
+		code := run(args, strings.NewReader(""), &stdout, &stderr)
 		if code != 2 || !strings.Contains(stderr.String(), "não encontrei o comando claude") {
 			t.Errorf("%q: código = %d, stderr = %q", args, code, stderr.String())
 		}
 	}
 }
 
-func TestSessionStartHook(t *testing.T) {
-	hook := func(stdin string, env ...string) string {
-		t.Helper()
-		cmd := exec.Command("sh", "../../plugin/hooks/session-start.sh")
-		cmd.Stdin = strings.NewReader(stdin)
-		cmd.Env = launch.MergeEnv(
-			os.Environ(),
-			append([]string{"ORQ_EXECUTOR=", "ORQ_REVIEWER="}, env...),
-		)
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(out)
+func TestRunHookError(t *testing.T) {
+	var stdout, stderr strings.Builder
+	code := run([]string{"hook"}, strings.NewReader("{"), &stdout, &stderr)
+	if code != 1 || stdout.String() != "" || !strings.HasPrefix(stderr.String(), "orq: ") {
+		t.Errorf("código = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
 	}
+}
 
-	if out := hook(`{"source":"startup"}`); out != "" {
-		t.Errorf("sem orq deveria ficar calado, veio %q", out)
+func TestHookCommand(t *testing.T) {
+	raw, err := os.ReadFile("../../plugin/hooks/hooks.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if out := hook(`{"source":"startup"}`, "ORQ_EXECUTOR=gpt"); out != "" {
-		t.Errorf("com modelo inválido deveria ficar calado, veio %q", out)
+	var cfg struct {
+		Hooks struct {
+			SessionStart []struct {
+				Hooks []struct {
+					Command string `json:"command"`
+				} `json:"hooks"`
+			} `json:"SessionStart"`
+		} `json:"hooks"`
 	}
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	command := cfg.Hooks.SessionStart[0].Hooks[0].Command
 
-	out := hook(`{"source":"startup"}`, "ORQ_EXECUTOR=haiku", "ORQ_REVIEWER=sonnet")
-	if !strings.Contains(out, `Requested arguments: "haiku sonnet"`) {
-		t.Errorf("modelos não preenchidos: %q", out)
+	fake := t.TempDir()
+	script := "#!/bin/sh\necho \"$ORQ_HOOK $*\"\n"
+	if err := os.WriteFile(filepath.Join(fake, "orq"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(out, "argument-hint") {
-		t.Error("o frontmatter vazou")
-	}
-	if strings.Contains(out, "later choice wins") {
-		t.Error("ao abrir, a escolha do orq deveria valer")
-	}
+	empty := t.TempDir()
 
-	if out := hook(
-		`{"source": "compact"}`,
-		"ORQ_EXECUTOR=haiku",
-	); !strings.Contains(
-		out,
-		"later choice wins",
-	) {
-		t.Error("após compactar, um /orq posterior deveria vencer")
+	tests := []struct {
+		name     string
+		path     string
+		executor string
+		hook     string
+		want     string
+	}{
+		{"sessão do orq", fake, "haiku", "", "1 hook\n"},
+		{"claude comum", fake, "", "", ""},
+		{"sem orq no PATH", empty, "haiku", "", ""},
+		{"já dentro do hook", fake, "haiku", "1", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := []string{"PATH=" + tt.path}
+			if tt.executor != "" {
+				env = append(env, "ORQ_EXECUTOR="+tt.executor)
+			}
+			if tt.hook != "" {
+				env = append(env, "ORQ_HOOK="+tt.hook)
+			}
+			cmd := exec.Command("/bin/sh", "-c", command)
+			cmd.Env = env
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(out) != tt.want {
+				t.Errorf("saída = %q, esperada %q", out, tt.want)
+			}
+		})
 	}
 }

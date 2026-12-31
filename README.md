@@ -34,10 +34,12 @@ go build -o ~/.local/bin/orq ./cmd/orq
 
 O plugin leva a skill, os agentes e o hook. O comando `orq` do terminal é o binário Go do último passo, porque plugins não criam comandos no shell. Só funciona em macOS e Linux.
 
+O plugin e o binário precisam ser da mesma versão, e o `orq` precisa estar no `PATH`. Sem ele, o modo não liga.
+
 ## Como funciona
 
 1. O comando `orq` (`cmd/orq`) separa os modelos, define `ORQ_EXECUTOR` e `ORQ_REVIEWER` e abre o `claude` com os outros argumentos intactos. Sem orquestrador escolhido, o modelo vai em `ANTHROPIC_MODEL`, para que subcomandos e um `--model` do usuário continuem funcionando. O `orq` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
-2. `plugin/hooks/session-start.sh` vê essas variáveis e injeta as regras de `plugin/skills/orq/SKILL.md`. Sem elas, não faz nada: o `claude` normal não muda.
+2. O hook chama `orq hook`, que lê as variáveis e injeta as regras do `SKILL.md` embutido no binário. Sem elas, não faz nada: o `claude` normal não muda. Depois de editar o `SKILL.md`, refaça o `go build`.
 3. O orquestrador delega para `orq:executor`, `orq:reviewer` e `orq:assistant`, passando o modelo escolhido.
 
 ## Limites
@@ -45,6 +47,7 @@ O plugin leva a skill, os agentes e o hook. O comando `orq` do terminal é o bin
 - "O orquestrador não edita arquivos" é uma instrução, não um bloqueio técnico.
 - Opções que desligam hooks, como `--safe-mode`, impedem o modo de ligar.
 - Um `claude` aberto de dentro de uma sessão `orq` herda o modo.
+- Um plugin novo com um binário anterior a esta versão abre um `claude` extra no início de cada sessão do `orq`, por até 5 segundos, e pode gastar tokens. Resolve-se com o `go build`.
 
 ## Desenvolvimento
 
