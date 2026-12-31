@@ -77,7 +77,7 @@ O plugin e o binário precisam ser da mesma versão, e o `orq` precisa estar no 
 
 ## Como funciona
 
-1. O comando `orq` (`cmd/orq`) lê as opções e a config, monta o time e abre o `claude` com `--agents` (um agente por papel, com o modelo e o esforço do time) e com `ORQ_TEAM` no ambiente, uma lista `papel=modelo`. Os outros argumentos vão intactos. O modelo do orquestrador vai em `--model` quando veio de uma opção ou do atalho, e em `ANTHROPIC_MODEL` quando veio de um preset ou da config, para que um `--model` do usuário continue vencendo. O `orq` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
+1. O comando `orq` (`cmd/orq`) lê as opções e a config, monta o time e abre o `claude` com `--agents` (um agente por papel, com o modelo e o esforço do time) e com `ORQ_TEAM` no ambiente, uma lista `papel=modelo`. Os outros argumentos vão intactos. O modelo do orquestrador vai em `--model` quando veio de uma opção ou do atalho, e em `ANTHROPIC_MODEL` quando veio de um preset ou da config, para que um `--model` do usuário continue vencendo. Um `ANTHROPIC_MODEL` já exportado no shell perde para o do preset. O `orq` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
 2. O hook chama `orq hook`, que lê `ORQ_TEAM` e injeta as regras do `SKILL.md` embutido no binário. Sem a variável, não faz nada: o `claude` normal não muda. Depois de editar o `SKILL.md`, refaça o `go build`.
 3. O orquestrador delega para `orq:explorer`, `orq:oracle`, `orq:designer` e `orq:executor`, cada um com o modelo do time.
 

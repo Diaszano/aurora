@@ -35,6 +35,9 @@ func TestRunOwnCommands(t *testing.T) {
 }
 
 func TestRunPassesThrough(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Chdir(t.TempDir())
 	t.Setenv("PATH", t.TempDir())
 	for _, args := range [][]string{nil, {"-p", "--version"}, {"-p", "--help"}, {"-p", "hook"}} {
 		var stdout, stderr strings.Builder

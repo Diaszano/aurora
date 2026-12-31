@@ -56,17 +56,25 @@ func TestRunErrors(t *testing.T) {
 	}
 }
 
-func TestRunProjectConfigError(t *testing.T) {
-	isolate(t)
-	writeFile(
-		t,
-		filepath.Join(".orq", "config.json"),
-		`{"presets":{"x":{"oracle":{"model":"gpt"}}}}`,
-	)
-	t.Setenv("PATH", fakeClaude(t, "#!/bin/sh\nexit 9\n"))
-	err := Run(nil, os.Environ())
-	if err == nil || !strings.Contains(err.Error(), filepath.Join(".orq", "config.json")) {
-		t.Errorf("config do projeto inválida: err = %v", err)
+func TestRunConfigErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		file func(xdg string) string
+	}{
+		{"projeto", func(string) string { return filepath.Join(".orq", "config.json") }},
+		{"global", func(xdg string) string { return filepath.Join(xdg, "orq", "config.json") }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			xdg := isolate(t)
+			path := tt.file(xdg)
+			writeFile(t, path, "{bad")
+			t.Setenv("PATH", fakeClaude(t, "#!/bin/sh\nexit 9\n"))
+			err := Run(nil, os.Environ())
+			if err == nil || !strings.Contains(err.Error(), path) {
+				t.Errorf("config inválida: err = %v, esperado conter %q", err, path)
+			}
+		})
 	}
 }
 

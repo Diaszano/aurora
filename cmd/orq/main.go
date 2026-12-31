@@ -28,7 +28,9 @@ Opções:
   -v, --version             mostra a versão do orq
 
 Modelos: fable, opus, sonnet e haiku. Todos aceitam também um ID completo, como claude-opus-5-6.
+
 Configuração: ~/.config/orq/config.json (global) e .orq/config.json na raiz do repositório (projeto). As opções vencem a config.
+
 Exemplos:
   orq --preset barato
   orq --oracle fable --executor claude-sonnet-5-5
