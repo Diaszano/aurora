@@ -26,7 +26,7 @@ run = [
   "go mod tidy -diff",
   "vxc lint -full-parse .",
   "actionlint",
-  "shellcheck scripts/*.sh hooks/*.sh",
+  "shellcheck scripts/*.sh",
   "bash scripts/test-git-rules.sh",
 ]
 
@@ -56,4 +56,4 @@ depends = ["fmt-check", "lint", "coverage", "hygiene", "vuln"]
 
 [tasks.plugin-validate]
 description = "Validate the plugin manifest (needs Claude Code)"
-run = "claude plugin validate ."
+run = ["claude plugin validate .", "claude plugin validate ./plugin"]
