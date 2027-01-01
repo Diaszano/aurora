@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,24 +58,69 @@ func TestRunHookError(t *testing.T) {
 	}
 }
 
+func TestRunHookBlocked(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("CLAUDE_ENV_FILE", "")
+	t.Setenv("ORQ_TEAM", "explorer=haiku,oracle=opus,designer=sonnet,executor=haiku")
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_PROJECT_DIR", root)
+
+	start := `{"hook_event_name":"SessionStart","session_id":"s1","source":"startup"}`
+	var stdout, stderr strings.Builder
+	if code := run([]string{"hook"}, strings.NewReader(start), &stdout, &stderr); code != 0 {
+		t.Fatalf("SessionStart: code = %d, stderr = %q", code, stderr.String())
+	}
+
+	edit, err := json.Marshal(map[string]any{
+		"hook_event_name": "PreToolUse",
+		"session_id":      "s1",
+		"cwd":             root,
+		"tool_name":       "Write",
+		"tool_input":      map[string]string{"file_path": filepath.Join(root, "main.go")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"hook"}, strings.NewReader(string(edit)), &stdout, &stderr); code != 2 {
+		t.Errorf("PreToolUse: code = %d, expected 2", code)
+	}
+	if stdout.String() != "" || !strings.Contains(stderr.String(), "orq:executor") {
+		t.Errorf("stdout = %q, stderr = %q", stdout.String(), stderr.String())
+	}
+}
+
 func TestHookCommand(t *testing.T) {
 	raw, err := os.ReadFile("../../plugin/hooks/hooks.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var cfg struct {
-		Hooks struct {
-			SessionStart []struct {
-				Hooks []struct {
-					Command string `json:"command"`
-				} `json:"hooks"`
-			} `json:"SessionStart"`
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string `json:"command"`
+			} `json:"hooks"`
 		} `json:"hooks"`
 	}
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	command := cfg.Hooks.SessionStart[0].Hooks[0].Command
+	events := slices.Sorted(maps.Keys(cfg.Hooks))
+	want := []string{"PreToolUse", "SessionStart", "UserPromptExpansion"}
+	if !slices.Equal(events, want) {
+		t.Fatalf("events = %v, expected %v", events, want)
+	}
+	command := cfg.Hooks["SessionStart"][0].Hooks[0].Command
+	for _, event := range events {
+		if got := cfg.Hooks[event][0].Hooks[0].Command; got != command {
+			t.Errorf("%s command = %q, expected %q", event, got, command)
+		}
+	}
 
 	fake := t.TempDir()
 	script := "#!/bin/sh\necho \"$ORQ_HOOK $*\"\n"
@@ -90,8 +137,8 @@ func TestHookCommand(t *testing.T) {
 		want string
 	}{
 		{"orq session", fake, []string{team}, "1 hook\n"},
-		{"plain claude", fake, nil, ""},
-		{"ORQ_EXECUTOR alone does not enable", fake, []string{"ORQ_EXECUTOR=haiku"}, ""},
+		{"plain claude", fake, nil, "1 hook\n"},
+		{"ORQ_EXECUTOR alone does not enable", fake, []string{"ORQ_EXECUTOR=haiku"}, "1 hook\n"},
 		{"no orq in PATH", empty, []string{team}, ""},
 		{"already inside the hook", fake, []string{team, "ORQ_HOOK=1"}, ""},
 	}

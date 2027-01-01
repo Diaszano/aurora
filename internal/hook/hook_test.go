@@ -2,11 +2,30 @@ package hook
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const teamValue = "explorer=haiku,oracle=opus,designer=sonnet,executor=haiku"
+
+var testNow = time.Now()
+
+const startup = `{"hook_event_name":"SessionStart","session_id":"s1","source":"startup"}`
+
+const compact = `{"hook_event_name":"SessionStart","session_id":"s1","source":"compact"}`
+
+func runInput(t *testing.T, input string) string {
+	t.Helper()
+	var stdout bytes.Buffer
+	if err := Run(strings.NewReader(input), &stdout, testNow); err != nil {
+		t.Fatalf("error = %v", err)
+	}
+	return stdout.String()
+}
 
 func TestRun(t *testing.T) {
 	tests := []struct {
@@ -17,56 +36,53 @@ func TestRun(t *testing.T) {
 	}{
 		{
 			name:  "opens",
-			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
+			input: startup,
 			value: teamValue,
 			want:  []string{teamValue, `Requested arguments: ""`, "replaces any earlier"},
 		},
 		{
 			name:  "resumes",
-			input: `{"hook_event_name":"SessionStart","source":"resume"}`,
+			input: `{"hook_event_name":"SessionStart","session_id":"s1","source":"resume"}`,
 			value: teamValue,
 			want:  []string{teamValue, `Requested arguments: ""`, "replaces any earlier"},
 		},
 		{
 			name:  "clears",
-			input: `{"hook_event_name":"SessionStart","source":"clear"}`,
+			input: `{"hook_event_name":"SessionStart","session_id":"s1","source":"clear"}`,
 			value: teamValue,
 			want:  []string{teamValue, `Requested arguments: ""`, "replaces any earlier"},
 		},
 		{
 			name:  "compacts",
-			input: `{"hook_event_name":"SessionStart","source":"compact"}`,
+			input: compact,
 			value: teamValue,
-			want:  []string{teamValue, "later choice wins"},
+			want:  []string{teamValue, `Requested arguments: ""`},
 		},
 		{
 			name:  "ORQ_TEAM missing",
-			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
+			input: startup,
 		},
 		{
 			name:  "oracle alone",
-			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
+			input: startup,
 			value: "oracle=opus",
 		},
 		{
 			name:  "invalid model",
-			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
+			input: startup,
 			value: "explorer=gpt,oracle=opus,designer=sonnet,executor=haiku",
 		},
 		{
 			name:  "other event",
-			input: `{"hook_event_name":"PreToolUse"}`,
+			input: `{"hook_event_name":"PreToolUse","session_id":"s1"}`,
 			value: teamValue,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
 			t.Setenv("ORQ_TEAM", tt.value)
-			var stdout bytes.Buffer
-			if err := Run(strings.NewReader(tt.input), &stdout); err != nil {
-				t.Fatalf("error = %v", err)
-			}
-			got := stdout.String()
+			got := runInput(t, tt.input)
 			if len(tt.want) == 0 {
 				if got != "" {
 					t.Errorf("output = %q, expected empty", got)
@@ -89,7 +105,299 @@ func TestRun(t *testing.T) {
 
 func TestRunInvalidJSON(t *testing.T) {
 	var stdout bytes.Buffer
-	if err := Run(strings.NewReader("{"), &stdout); err == nil {
+	if err := Run(strings.NewReader("{"), &stdout, testNow); err == nil {
 		t.Error("expected an error for invalid JSON")
+	}
+}
+
+func TestStart(t *testing.T) {
+	priors := []state{{}, {On: true, Args: "haiku"}}
+	for _, source := range []string{"startup", "resume", "clear"} {
+		for _, prior := range priors {
+			t.Run(source, func(t *testing.T) {
+				isolate(t)
+				t.Setenv("ORQ_TEAM", teamValue)
+				if err := saveState("s1", prior); err != nil {
+					t.Fatal(err)
+				}
+				input := `{"hook_event_name":"SessionStart","session_id":"s1","source":"` + source + `"}`
+				if got := runInput(t, input); !strings.Contains(got, teamValue) {
+					t.Errorf("output does not contain the team:\n%s", got)
+				}
+				got, found, err := loadState("s1")
+				if err != nil || !found || got != (state{On: true}) {
+					t.Errorf("state = %+v, %v, %v; want {On: true}", got, found, err)
+				}
+			})
+		}
+	}
+}
+
+func TestStartPlain(t *testing.T) {
+	isolate(t)
+	if err := saveState("s1", state{On: true, Args: "haiku"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := runInput(
+		t,
+		`{"hook_event_name":"SessionStart","session_id":"s1","source":"resume"}`,
+	); got != "" {
+		t.Errorf("output = %q, expected empty", got)
+	}
+	got, found, err := loadState("s1")
+	if err != nil || !found || got != (state{On: true, Args: "haiku"}) {
+		t.Errorf("state = %+v, %v, %v; want the previous state", got, found, err)
+	}
+}
+
+func TestStartWithoutCache(t *testing.T) {
+	isolate(t)
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(cache, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cache, "orq"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ORQ_TEAM", teamValue)
+	assertOrder(t, runInput(t, startup), teamValue, "edit guard is off", `Requested arguments: ""`)
+}
+
+func TestStartEnvFile(t *testing.T) {
+	tests := []struct {
+		name string
+		team string
+		want string
+	}{
+		{name: "with team", team: teamValue, want: "export A=1\nunset ORQ_TEAM\n"},
+		{name: "without team", team: "", want: "export A=1\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
+			envFile := filepath.Join(t.TempDir(), "env")
+			if err := os.WriteFile(envFile, []byte("export A=1\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("CLAUDE_ENV_FILE", envFile)
+			t.Setenv("ORQ_TEAM", tt.team)
+			runInput(t, startup)
+			raw, err := os.ReadFile(envFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(raw) != tt.want {
+				t.Errorf("env file = %q, expected %q", raw, tt.want)
+			}
+		})
+	}
+}
+
+func TestCompact(t *testing.T) {
+	tests := []struct {
+		name  string
+		prior *state
+		team  string
+		want  []string
+		empty bool
+	}{
+		{
+			name:  "on with team",
+			prior: &state{On: true, Args: "haiku opus"},
+			team:  teamValue,
+			want:  []string{teamValue, `Requested arguments: "haiku opus"`},
+		},
+		{
+			name:  "on without team",
+			prior: &state{On: true, Args: "haiku"},
+			want: []string{
+				"with the models defined in the plugin agents",
+				`Requested arguments: "haiku"`,
+			},
+		},
+		{
+			name:  "off with team",
+			prior: &state{},
+			team:  teamValue,
+			empty: true,
+		},
+		{
+			name:  "missing without team",
+			empty: true,
+		},
+		{
+			name: "missing with team",
+			team: teamValue,
+			want: []string{teamValue, `Requested arguments: ""`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
+			t.Setenv("ORQ_TEAM", tt.team)
+			if tt.prior != nil {
+				if err := saveState("s1", *tt.prior); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := runInput(t, compact)
+			if tt.empty {
+				if got != "" {
+					t.Errorf("output = %q, expected empty", got)
+				}
+				return
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("output does not contain %q:\n%s", want, got)
+				}
+			}
+		})
+	}
+}
+
+func TestCompactUnreadableState(t *testing.T) {
+	isolate(t)
+	path, err := statePath("s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveState("s1", state{On: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ORQ_TEAM", teamValue)
+	assertOrder(t, runInput(t, compact), teamValue, "edit guard is off", `Requested arguments: ""`)
+
+	t.Setenv("ORQ_TEAM", "")
+	var stdout bytes.Buffer
+	if err := Run(strings.NewReader(compact), &stdout, testNow); err == nil {
+		t.Error("expected an error without ORQ_TEAM")
+	}
+}
+
+func assertOrder(t *testing.T, got string, parts ...string) {
+	t.Helper()
+	last := -1
+	for _, part := range parts {
+		i := strings.Index(got, part)
+		if i <= last {
+			t.Errorf("%q is missing or out of order in:\n%s", part, got)
+			return
+		}
+		last = i
+	}
+}
+
+func TestStartCreatesEnvFile(t *testing.T) {
+	isolate(t)
+	envFile := filepath.Join(t.TempDir(), "env")
+	t.Setenv("CLAUDE_ENV_FILE", envFile)
+	t.Setenv("ORQ_TEAM", teamValue)
+	runInput(t, startup)
+	raw, err := os.ReadFile(envFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != "unset ORQ_TEAM\n" {
+		t.Errorf("env file = %q, expected %q", raw, "unset ORQ_TEAM\n")
+	}
+}
+
+func commandEvent(t *testing.T, name, args string) string {
+	t.Helper()
+	raw, err := json.Marshal(map[string]string{
+		"hook_event_name": "UserPromptExpansion",
+		"session_id":      "s1",
+		"command_name":    name,
+		"command_args":    args,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func TestCommandInvalidKeepsState(t *testing.T) {
+	for _, args := range []string{"gpt", "haiku opus sonnet", "haiku off", "claude-opus-5-6", "off off"} {
+		t.Run(args, func(t *testing.T) {
+			isolate(t)
+			prior := state{On: true, Args: "haiku"}
+			if err := saveState("s1", prior); err != nil {
+				t.Fatal(err)
+			}
+			runInput(t, commandEvent(t, "orq:orq", args))
+			got, found, err := loadState("s1")
+			if err != nil || !found || got != prior {
+				t.Errorf("state = %+v, %v, %v; want %+v unchanged", got, found, err, prior)
+			}
+		})
+	}
+}
+
+func TestCommandInvalidWithoutState(t *testing.T) {
+	isolate(t)
+	runInput(t, commandEvent(t, "orq:orq", "gpt"))
+	if _, found, err := loadState("s1"); found || err != nil {
+		t.Errorf("found = %v, err = %v; want no state file", found, err)
+	}
+}
+
+func TestCommand(t *testing.T) {
+	tests := []struct {
+		name    string
+		prior   state
+		command string
+		args    string
+		want    state
+	}{
+		{name: "empty arguments", command: "orq:orq", want: state{On: true}},
+		{
+			name:    "one model",
+			command: "orq:orq",
+			args:    "haiku",
+			want:    state{On: true, Args: "haiku"},
+		},
+		{
+			name:    "spaces",
+			command: "orq:orq",
+			args:    "  haiku   opus ",
+			want:    state{On: true, Args: "haiku opus"},
+		},
+		{name: "unknown model", command: "orq:orq", args: "gpt"},
+		{name: "three models", command: "orq:orq", args: "haiku opus sonnet"},
+		{name: "model and off", command: "orq:orq", args: "haiku off"},
+		{name: "full ID", command: "orq:orq", args: "claude-opus-5-6"},
+		{name: "other command", command: "other:command", args: "haiku"},
+		{name: "off", prior: state{On: true, Args: "haiku"}, command: "orq:orq", args: "off"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
+			if err := saveState("s1", tt.prior); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(map[string]string{
+				"hook_event_name": "UserPromptExpansion",
+				"session_id":      "s1",
+				"command_name":    tt.command,
+				"command_args":    tt.args,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := runInput(t, string(raw)); got != "" {
+				t.Errorf("output = %q, expected empty", got)
+			}
+			got, _, err := loadState("s1")
+			if err != nil || got != tt.want {
+				t.Errorf("state = %+v, %v; want %+v", got, err, tt.want)
+			}
+		})
 	}
 }

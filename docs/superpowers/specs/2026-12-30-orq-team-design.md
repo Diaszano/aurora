@@ -40,6 +40,7 @@ Testados no Claude Code 2.1.352, em um diretório temporário:
 - `--agents` antes de um subcomando (`claude --agents ... plugin list`) não atrapalha.
 - O parâmetro `model` da ferramenta Agent vence o modelo definido em `--agents`, e um esforço herdado (`haiku` em um agente com `high`) não causa erro.
 - `UserPromptExpansion` recebe `command_name: "orq:orq"` e `command_args`, tanto para `/orq` quanto para `/orq:orq`.
+- Com `unset ORQ_TEAM` gravado em `CLAUDE_ENV_FILE`, o Bash da sessão principal e o do subagente deixam de ver a variável; os hooks seguintes continuam vendo.
 
 ## O time
 
@@ -118,7 +119,7 @@ O binário define `ORQ_TEAM`, uma lista `papel=modelo` separada por vírgulas, s
 - Aberto pelo `orq`, o orquestrador **não** passa `model` ao delegar: quem define é o agente.
 - `/orq` só troca o que foi citado. `/orq haiku` muda o executor, e o oracle fica com o modelo do time; `/orq` sem argumentos liga o modo com o time original, sem trocas. Cada chamada substitui a anterior por inteiro. O estado guarda só as trocas, e o orquestrador passa `model` só para elas.
 - O time original é o montado pelo `orq` ou, em um `claude` comum, o dos agentes do plugin, com os valores do `default`.
-- Para um `claude` aberto de dentro da sessão não herdar o modo nem o bloqueio, o `SessionStart` grava `unset ORQ_TEAM` em `$CLAUDE_ENV_FILE`. Isso ainda precisa ser testado; se não funcionar, continua como limite no README.
+- Para um `claude` aberto de dentro da sessão não herdar o modo nem o bloqueio, o `SessionStart` grava `unset ORQ_TEAM` em `$CLAUDE_ENV_FILE`.
 - `session_id` é validado (`[A-Za-z0-9-]+`) antes de virar nome de arquivo. Estados com mais de 30 dias são apagados no `SessionStart`.
 - Os hooks do plugin saem com código 0, calados, quando o `orq` não está no `PATH`.
 
@@ -126,9 +127,9 @@ O binário define `ORQ_TEAM`, uma lista `papel=modelo` separada por vírgulas, s
 
 `PreToolUse` bloqueia quando as três condições valem: o modo está ligado, a entrada não tem `agent_id` e o arquivo está dentro do projeto (a raiz do repositório git que contém `CLAUDE_PROJECT_DIR`, ou esse diretório fora do git, com links simbólicos resolvidos). A mensagem manda delegar ao executor ou ao designer.
 
-- Ficam livres `.orq/`, arquivos Markdown em `docs/` **[proposta]** e tudo fora do projeto, como scratchpad e memória. Escrever designs e planos é trabalho do orquestrador; README e demais arquivos são delegados.
+- Ficam livres `.orq/`, arquivos Markdown em `docs/` **[proposta]** e tudo fora do projeto, como scratchpad e memória. `.orq/` e `docs/` valem a partir da raiz git do arquivo, não da sessão: um plano em `.worktrees/x/docs/` passa mesmo com a sessão na cópia principal. Escrever designs e planos é trabalho do orquestrador; README e demais arquivos são delegados.
 - Erro interno do hook (estado ilegível, JSON inesperado) libera a edição e avisa no stderr: um defeito do `orq` não pode travar a sessão.
-- Limite conhecido: Bash ainda consegue alterar arquivos. O README diz isso.
+- Limite conhecido: Bash e ferramentas MCP de edição ainda conseguem alterar arquivos. O README diz isso.
 
 ## Regras do orquestrador
 
