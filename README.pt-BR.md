@@ -79,21 +79,22 @@ O plugin e o binário precisam ser da mesma versão, e o `aurora` precisa estar 
 
 ## Vindo do orq
 
-O projeto se chamava `orq` até a 0.5.0. Nenhum nome antigo funciona: nem o comando, nem o plugin, nem as variáveis ou as pastas. Rode estes comandos primeiro, nesta ordem:
+O projeto se chamava `orq` até a 0.5.0. Nenhum nome antigo funciona.
+
+Feche as sessões abertas do Claude Code antes. Sem o binário antigo, elas perdem a proteção de edição sem nenhuma mensagem. Depois rode estes comandos:
 
 ```bash
 claude plugin uninstall orq@orq
 claude plugin marketplace remove orq
-mv ~/.config/orq ~/.config/aurora
-rm ~/.local/bin/orq
+rm -f ~/.local/bin/orq
 ```
 
 Depois:
 
-1. Siga a instalação acima.
+1. Se você tem config global, mova-a antes de abrir o `aurora` pela primeira vez: `mv ~/.config/orq ~/.config/aurora`. Com `XDG_CONFIG_HOME` definido, as pastas ficam dentro dele. Sem isso, o `aurora` abre com o time `default` e não avisa.
 2. Em cada projeto com config, renomeie `.orq/` para `.aurora/`.
-3. Sem mover a config, o `aurora` abre com o time `default`, e não avisa.
-4. Abra uma sessão nova. As que já estavam abertas continuam com o plugin antigo.
+3. Siga a instalação acima, em um clone novo. O clone antigo do `orq` pode ser apagado depois.
+4. Abra uma sessão nova.
 
 ## Como funciona
 
