@@ -14,35 +14,35 @@ import (
 	"strings"
 )
 
-// Choice é o modelo e o esforço de um papel; vazio significa não definido.
+// Choice is the model and effort of a role; empty means not set.
 type Choice struct {
 	Model  string `json:"model,omitempty"`
 	Effort string `json:"effort,omitempty"`
 }
 
-// Preset associa cada papel à sua escolha.
+// Preset maps each role to its choice.
 type Preset map[string]Choice
 
-// Config é o conteúdo de um arquivo de config; Path é o arquivo de origem e não vem do JSON.
+// Config is the content of a config file; Path is the source file and does not come from the JSON.
 type Config struct {
 	Preset  string            `json:"preset,omitempty"`
 	Presets map[string]Preset `json:"presets,omitempty"`
 	Path    string            `json:"-"`
 }
 
-const defaultPreset = "padrao"
+const defaultPreset = "default"
 
 var efforts = []string{"low", "medium", "high", "xhigh", "max"}
 
 var builtin = map[string]Preset{
-	"padrao": {
+	"default": {
 		Orchestrator: {Model: "opus"},
 		"explorer":   {Model: "haiku"},
 		"oracle":     {Model: "opus", Effort: "high"},
 		"designer":   {Model: "sonnet", Effort: "medium"},
 		"executor":   {Model: "sonnet", Effort: "medium"},
 	},
-	"barato": {
+	"cheap": {
 		Orchestrator: {Model: "sonnet"},
 		"explorer":   {Model: "haiku"},
 		"oracle":     {Model: "opus", Effort: "medium"},
@@ -51,7 +51,7 @@ var builtin = map[string]Preset{
 	},
 }
 
-// GlobalConfig devolve a config do usuário: em xdg, se for absoluto, ou em home/.config; vazio sem nenhum dos dois.
+// GlobalConfig returns the user's config: under xdg if it is absolute, or under home/.config; empty without either.
 func GlobalConfig(xdg, home string) string {
 	if filepath.IsAbs(xdg) {
 		return filepath.Join(xdg, "orq", "config.json")
@@ -62,7 +62,7 @@ func GlobalConfig(xdg, home string) string {
 	return filepath.Join(home, ".config", "orq", "config.json")
 }
 
-// ProjectConfig devolve .orq/config.json na raiz do repositório git que contém dir, ou em dir fora de um repositório.
+// ProjectConfig returns .orq/config.json at the root of the git repository that contains dir, or in dir outside a repository.
 func ProjectConfig(dir string) string {
 	root := dir
 	for d := dir; ; d = filepath.Dir(d) {
@@ -77,7 +77,7 @@ func ProjectConfig(dir string) string {
 	return filepath.Join(root, ".orq", "config.json")
 }
 
-// Load lê e valida o arquivo de config; caminho vazio ou arquivo ausente devolve uma Config vazia, sem erro.
+// Load reads and validates the config file; an empty path or a missing file returns an empty Config, without error.
 func Load(path string) (Config, error) {
 	if path == "" {
 		return Config{}, nil
@@ -93,10 +93,10 @@ func Load(path string) (Config, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&cfg); err != nil {
-		return Config{}, fmt.Errorf("%s: JSON inválido: %w", path, err)
+		return Config{}, fmt.Errorf("%s: invalid JSON: %w", path, err)
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		return Config{}, fmt.Errorf("%s: conteúdo depois do objeto JSON", path)
+		return Config{}, fmt.Errorf("%s: content after the JSON object", path)
 	}
 	for name, p := range cfg.Presets {
 		for role, choice := range p {
@@ -112,14 +112,14 @@ func Load(path string) (Config, error) {
 func checkChoice(role string, choice Choice) error {
 	if role != Orchestrator && !slices.Contains(Roles, role) {
 		return fmt.Errorf(
-			"papel desconhecido (aceitos: %s, %s)",
+			"unknown role (accepted: %s, %s)",
 			Orchestrator,
 			strings.Join(Roles, ", "),
 		)
 	}
 	if choice.Model != "" && !IsModel(choice.Model) {
 		return fmt.Errorf(
-			"modelo %q inválido (aceitos: %s, ou um ID que comece com claude-)",
+			"invalid model %q (accepted: %s, or an ID starting with claude-)",
 			choice.Model,
 			strings.Join(Aliases, ", "),
 		)
@@ -128,11 +128,11 @@ func checkChoice(role string, choice Choice) error {
 		return nil
 	}
 	if role == Orchestrator {
-		return errors.New("orchestrator não aceita effort: use /effort na sessão")
+		return errors.New("orchestrator does not accept effort: use /effort in the session")
 	}
 	if !slices.Contains(efforts, choice.Effort) {
 		return fmt.Errorf(
-			"esforço %q inválido (aceitos: %s)",
+			"invalid effort %q (accepted: %s)",
 			choice.Effort,
 			strings.Join(efforts, ", "),
 		)
@@ -140,7 +140,7 @@ func checkChoice(role string, choice Choice) error {
 	return nil
 }
 
-// Resolve monta o preset escolhido. O nome vem do argumento, do projeto, do global ou do padrao. A escolha parte do embutido de mesmo nome, ou do padrao, e recebe global, projeto e flags, nessa ordem. Não altera os embutidos nem os argumentos.
+// Resolve builds the chosen preset. The name comes from the argument, the project, the global config, or default. The choice starts from the built-in of the same name, or from default, and takes the global, project and flag layers, in that order. It changes neither the built-ins nor the arguments.
 func Resolve(preset string, flags Preset, project, global Config) (Preset, error) {
 	name, origin := defaultPreset, ""
 	switch {
@@ -155,7 +155,7 @@ func Resolve(preset string, flags Preset, project, global Config) (Preset, error
 	if !isBuiltin {
 		if !defined(name, project) && !defined(name, global) {
 			return nil, fmt.Errorf(
-				"%s: preset %q não existe; use um embutido ou crie-o na config",
+				"%s: preset %q does not exist; use a built-in one or create it in the config",
 				origin,
 				name,
 			)
@@ -187,7 +187,7 @@ func apply(dst, layer Preset) {
 	}
 }
 
-// Format escreve o modelo de cada papel de Roles, em ordem, no formato papel=modelo separado por vírgula.
+// Format writes the model of each role in Roles, in order, as role=model separated by commas.
 func Format(p Preset) string {
 	parts := make([]string, 0, len(Roles))
 	for _, role := range Roles {
@@ -196,7 +196,7 @@ func Format(p Preset) string {
 	return strings.Join(parts, ",")
 }
 
-// IsFormatted diz se s tem exatamente um modelo válido para cada papel de Roles, nessa ordem.
+// IsFormatted reports whether s has exactly one valid model for each role in Roles, in that order.
 func IsFormatted(s string) bool {
 	parts := strings.Split(s, ",")
 	if len(parts) != len(Roles) {

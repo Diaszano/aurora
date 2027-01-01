@@ -1,52 +1,54 @@
 # orq
 
-Modo orquestrador para o Claude Code: um modelo planeja e delega a um time de especialistas.
+[Português do Brasil](README.pt-BR.md)
+
+Orchestrator mode for Claude Code: one model plans and delegates to a team of specialists.
 
 ```bash
-orq                                                 # time do preset padrao, ou o da config
-orq --preset barato                                 # outro preset embutido
-orq --oracle fable --executor claude-sonnet-5-5     # escolhe cada papel (todos opcionais)
-orq fable haiku --resume <id>                       # atalho: orquestrador e executor
-orq --executor haiku -c                             # o resto vai intacto para o claude
-orq --help                                          # mostra a ajuda
-orq --version                                       # mostra a versão
+orq                                                 # the team of the default preset, or the one from the config
+orq --preset cheap                                  # another built-in preset
+orq --oracle fable --executor claude-sonnet-5-5     # picks each role (all optional)
+orq fable haiku --resume <id>                       # shortcut: orchestrator and executor
+orq --executor haiku -c                             # the rest goes unchanged to claude
+orq --help                                          # shows the help
+orq --version                                       # shows the version
 ```
 
-Modelos: `fable`, `opus`, `sonnet` e `haiku`. Todas as opções e os dois atalhos também aceitam o ID completo, como `claude-opus-5-6`.
+Models: `fable`, `opus`, `sonnet` and `haiku`. All options and both shortcuts also accept a full ID, such as `claude-opus-5-6`.
 
-Dentro de uma sessão:
+Inside a session:
 
 ```
-/orq haiku sonnet   liga o modo ou troca executor e oracle
-/orq off            desliga
+/orq haiku sonnet   turns the mode on or swaps executor and oracle
+/orq off            turns it off
 ```
 
-O orquestrador em uso é o modelo da sessão; para trocá-lo no meio, use `/model`.
+The orchestrator in use is the session's model; to switch it mid-session, use `/model`.
 
-## O time
+## The team
 
-| Papel | Função | `padrao` | `barato` |
+| Role | Function | `default` | `cheap` |
 |---|---|---|---|
-| orchestrator | planeja, delega, confere | opus | sonnet |
-| explorer | busca no código e na documentação, sem editar | haiku | haiku |
-| oracle | arquitetura, debug difícil e review, sem editar | opus, high | opus, medium |
-| designer | UI e UX, com implementação | sonnet, medium | haiku |
-| executor | implementação, tarefas mecânicas e testes | sonnet, medium | haiku |
+| orchestrator | plans, delegates, checks | opus | sonnet |
+| explorer | searches the code and the documentation, without editing | haiku | haiku |
+| oracle | architecture, hard debugging and review, without editing | opus, high | opus, medium |
+| designer | UI and UX, with implementation | sonnet, medium | haiku |
+| executor | implementation, mechanical tasks and tests | sonnet, medium | haiku |
 
-Explorer e oracle não podem editar arquivos (`Edit`, `Write` e `NotebookEdit` ficam bloqueados para eles). Eles mantêm o Bash, então isso protege contra engano, não é um isolamento.
+Explorer and oracle cannot edit files (`Edit`, `Write` and `NotebookEdit` are blocked for them). They keep Bash, so this protects against mistakes, it is not isolation.
 
-## Configuração
+## Configuration
 
-JSON, lido com a biblioteca padrão:
+JSON, read with the standard library:
 
-- Global: `$XDG_CONFIG_HOME/orq/config.json`, ou `~/.config/orq/config.json`.
-- Projeto: `.orq/config.json` na raiz do repositório git, ou no diretório atual fora de um repositório.
+- Global: `$XDG_CONFIG_HOME/orq/config.json`, or `~/.config/orq/config.json`.
+- Project: `.orq/config.json` at the root of the git repository, or in the current directory outside a repository.
 
 ```json
 {
-  "preset": "padrao",
+  "preset": "default",
   "presets": {
-    "padrao": {
+    "default": {
       "oracle": { "model": "claude-opus-5-5", "effort": "high" },
       "explorer": { "model": "haiku" }
     }
@@ -54,14 +56,14 @@ JSON, lido com a biblioteca padrão:
 }
 ```
 
-Precedência, da maior para a menor: opções, projeto, global, embutido. A mescla é campo a campo. Um preset criado pelo usuário completa o que falta com o `padrao` embutido. Trocar só o `model` descarta o `effort` herdado, porque o esforço aceito depende do modelo.
+Precedence, from highest to lowest: options, project, global, built-in. Merging is field by field. A preset you create takes anything it leaves out from the built-in `default`. Changing only the `model` drops the inherited `effort`, because the accepted effort depends on the model.
 
-- `model`: `fable`, `opus`, `sonnet`, `haiku` ou um ID que comece com `claude-`.
-- `effort`: `low`, `medium`, `high`, `xhigh` ou `max`. O orquestrador não aceita `effort`: use `/effort` na sessão.
-- Chave desconhecida, papel, preset, modelo ou esforço inválido é erro com o caminho do arquivo, e o `claude` não abre. Arquivo ausente não é erro.
-- A config do projeto só escolhe modelos e esforço; não carrega prompts nem comandos, então clonar um repositório desconhecido não executa nada.
+- `model`: `fable`, `opus`, `sonnet`, `haiku`, or an ID starting with `claude-`.
+- `effort`: `low`, `medium`, `high`, `xhigh` or `max`. The orchestrator does not accept `effort`: use `/effort` in the session.
+- An unknown key, or an invalid role, preset, model or effort, is an error that shows the file path, and `claude` does not open. A missing file is not an error.
+- The project config can only pick models and effort; it does not load prompts or commands, so cloning an unknown repository runs nothing.
 
-## Instalação
+## Installation
 
 ```bash
 git clone git@github.com:Diaszano/orq.git
@@ -71,32 +73,32 @@ claude plugin install orq@orq
 go build -o ~/.local/bin/orq ./cmd/orq
 ```
 
-O plugin leva a skill, os agentes e o hook. O comando `orq` do terminal é o binário Go do último passo, porque plugins não criam comandos no shell. Só funciona em macOS e Linux.
+The plugin brings the skill, the agents and the hook. The `orq` command in the terminal is the Go binary from the last step, because plugins do not create shell commands. It only works on macOS and Linux.
 
-O plugin e o binário precisam ser da mesma versão, e o `orq` precisa estar no `PATH`. Sem ele, o modo não liga.
+The plugin and the binary must be the same version, and `orq` must be in the `PATH`. Without it, the mode does not turn on.
 
-## Como funciona
+## How it works
 
-1. O comando `orq` (`cmd/orq`) lê as opções e a config, monta o time e abre o `claude` com `--agents` (um agente por papel, com o modelo e o esforço do time) e com `ORQ_TEAM` no ambiente, uma lista `papel=modelo`. Os outros argumentos vão intactos. O modelo do orquestrador vai em `--model` quando veio de uma opção ou do atalho, e em `ANTHROPIC_MODEL` quando veio de um preset ou da config, para que um `--model` do usuário continue vencendo. Um `ANTHROPIC_MODEL` já exportado no shell perde para o do preset. O `orq` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
-2. O hook chama `orq hook`, que lê `ORQ_TEAM` e injeta as regras do `SKILL.md` embutido no binário. Sem a variável, não faz nada: o `claude` normal não muda. Depois de editar o `SKILL.md`, refaça o `go build`.
-3. O orquestrador delega para `orq:explorer`, `orq:oracle`, `orq:designer` e `orq:executor`, cada um com o modelo do time.
+1. The `orq` command (`cmd/orq`) reads the options and the config, builds the team and opens `claude` with `--agents` (one agent per role, with the team's model and effort) and with `ORQ_TEAM` in the environment, a `role=model` list. The other arguments go through unchanged. The orchestrator's model goes in `--model` when it came from an option or the shortcut, and in `ANTHROPIC_MODEL` when it came from a preset or the config, so that a user's `--model` still wins. An `ANTHROPIC_MODEL` already exported in the shell loses to the preset's. `orq` is replaced by `claude` (exec), which keeps the terminal, the signals and the exit code.
+2. The hook calls `orq hook`, which reads `ORQ_TEAM` and injects the rules from the `SKILL.md` embedded in the binary. Without the variable, it does nothing: the normal `claude` does not change. After editing `SKILL.md`, run `go build` again.
+3. The orchestrator delegates to `orq:explorer`, `orq:oracle`, `orq:designer` and `orq:executor`, each with the team's model.
 
-## Limites
+## Limits
 
-- "O orquestrador não edita arquivos" é uma instrução, não um bloqueio técnico.
-- Opções que desligam hooks, como `--safe-mode`, impedem o modo de ligar.
-- Um `claude` aberto de dentro de uma sessão `orq` herda o modo.
-- Plugin e binário de versões diferentes deixam o modo desligado, porque a variável mudou de nome. Resolve-se com o `go build`.
-- `--agents` não pode ser combinado com o `orq`: o `orq` para com erro, em vez de descartar um dos dois times.
-- A config só vale ao abrir pelo `orq`.
+- "The orchestrator does not edit files" is an instruction, not a technical block.
+- Options that disable hooks, such as `--safe-mode`, prevent the mode from turning on.
+- A `claude` opened from inside an `orq` session inherits the mode.
+- A plugin and a binary of different versions leave the mode off, because the variable changed name. Fix it with `go build`.
+- `--agents` cannot be combined with `orq`: `orq` stops with an error, instead of discarding one of the two teams.
+- The config only applies when opening through `orq`.
 
-## Desenvolvimento
+## Development
 
 ```bash
-mise install                 # ferramentas do mise.toml
-mise run hooks               # instala os hooks de git, uma vez por clone
-mise run ci                  # tudo o que o CI roda; não gasta tokens
-mise run plugin-validate     # precisa do Claude Code
+mise install                 # tools from mise.toml
+mise run hooks               # installs the git hooks, once per clone
+mise run ci                  # everything CI runs; spends no tokens
+mise run plugin-validate     # needs Claude Code
 ```
 
-O release grava a versão em `plugin/.claude-plugin/plugin.json`. O Claude Code lê o plugin direto da pasta do clone, então não há `plugin update` a rodar. Para atualizar os dois juntos: `git pull && go build -o ~/.local/bin/orq ./cmd/orq`, e abrir uma sessão nova.
+The release writes the version to `plugin/.claude-plugin/plugin.json`. Claude Code reads the plugin directly from the clone folder, so there is no `plugin update` to run. To update both together: `git pull && go build -o ~/.local/bin/orq ./cmd/orq`, and open a new session.

@@ -16,45 +16,45 @@ func TestRun(t *testing.T) {
 		want  []string
 	}{
 		{
-			name:  "abre",
+			name:  "opens",
 			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
 			value: teamValue,
 			want:  []string{teamValue, `Requested arguments: ""`, "replaces any earlier"},
 		},
 		{
-			name:  "retoma",
+			name:  "resumes",
 			input: `{"hook_event_name":"SessionStart","source":"resume"}`,
 			value: teamValue,
 			want:  []string{teamValue, `Requested arguments: ""`, "replaces any earlier"},
 		},
 		{
-			name:  "limpa",
+			name:  "clears",
 			input: `{"hook_event_name":"SessionStart","source":"clear"}`,
 			value: teamValue,
 			want:  []string{teamValue, `Requested arguments: ""`, "replaces any earlier"},
 		},
 		{
-			name:  "compacta",
+			name:  "compacts",
 			input: `{"hook_event_name":"SessionStart","source":"compact"}`,
 			value: teamValue,
 			want:  []string{teamValue, "later choice wins"},
 		},
 		{
-			name:  "ORQ_TEAM ausente",
+			name:  "ORQ_TEAM missing",
 			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
 		},
 		{
-			name:  "oracle sozinho",
+			name:  "oracle alone",
 			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
 			value: "oracle=opus",
 		},
 		{
-			name:  "modelo inválido",
+			name:  "invalid model",
 			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
 			value: "explorer=gpt,oracle=opus,designer=sonnet,executor=haiku",
 		},
 		{
-			name:  "outro evento",
+			name:  "other event",
 			input: `{"hook_event_name":"PreToolUse"}`,
 			value: teamValue,
 		},
@@ -64,23 +64,23 @@ func TestRun(t *testing.T) {
 			t.Setenv("ORQ_TEAM", tt.value)
 			var stdout bytes.Buffer
 			if err := Run(strings.NewReader(tt.input), &stdout); err != nil {
-				t.Fatalf("erro = %v", err)
+				t.Fatalf("error = %v", err)
 			}
 			got := stdout.String()
 			if len(tt.want) == 0 {
 				if got != "" {
-					t.Errorf("saída = %q, esperada vazia", got)
+					t.Errorf("output = %q, expected empty", got)
 				}
 				return
 			}
 			for _, s := range tt.want {
 				if !strings.Contains(got, s) {
-					t.Errorf("saída não contém %q:\n%s", s, got)
+					t.Errorf("output does not contain %q:\n%s", s, got)
 				}
 			}
 			for _, s := range []string{"argument-hint", "$ARGUMENTS"} {
 				if strings.Contains(got, s) {
-					t.Errorf("saída contém %q:\n%s", s, got)
+					t.Errorf("output contains %q:\n%s", s, got)
 				}
 			}
 		})
@@ -90,6 +90,6 @@ func TestRun(t *testing.T) {
 func TestRunInvalidJSON(t *testing.T) {
 	var stdout bytes.Buffer
 	if err := Run(strings.NewReader("{"), &stdout); err == nil {
-		t.Error("esperava erro para JSON inválido")
+		t.Error("expected an error for invalid JSON")
 	}
 }

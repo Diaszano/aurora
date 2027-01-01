@@ -12,7 +12,7 @@ import (
 	"github.com/Diaszano/orq/internal/team"
 )
 
-const padrao = "explorer=haiku,oracle=opus,designer=sonnet,executor=sonnet"
+const defaultTeam = "explorer=haiku,oracle=opus,designer=sonnet,executor=sonnet"
 
 func isolate(t *testing.T) string {
 	t.Helper()
@@ -47,12 +47,12 @@ func TestRunErrors(t *testing.T) {
 	isolate(t)
 	t.Setenv("PATH", t.TempDir())
 	if err := Run([]string{"--executor", "gpt"}, os.Environ()); err == nil ||
-		!strings.Contains(err.Error(), "modelo inválido") {
-		t.Errorf("modelo inválido: err = %v", err)
+		!strings.Contains(err.Error(), "invalid model") {
+		t.Errorf("invalid model: err = %v", err)
 	}
 	if err := Run(nil, os.Environ()); err == nil ||
-		!strings.Contains(err.Error(), "não encontrei o comando claude") {
-		t.Errorf("sem claude no PATH: err = %v", err)
+		!strings.Contains(err.Error(), "claude command not found") {
+		t.Errorf("no claude in PATH: err = %v", err)
 	}
 }
 
@@ -61,7 +61,7 @@ func TestRunConfigErrors(t *testing.T) {
 		name string
 		file func(xdg string) string
 	}{
-		{"projeto", func(string) string { return filepath.Join(".orq", "config.json") }},
+		{"project", func(string) string { return filepath.Join(".orq", "config.json") }},
 		{"global", func(xdg string) string { return filepath.Join(xdg, "orq", "config.json") }},
 	}
 	for _, tt := range tests {
@@ -72,7 +72,7 @@ func TestRunConfigErrors(t *testing.T) {
 			t.Setenv("PATH", fakeClaude(t, "#!/bin/sh\nexit 9\n"))
 			err := Run(nil, os.Environ())
 			if err == nil || !strings.Contains(err.Error(), path) {
-				t.Errorf("config inválida: err = %v, esperado conter %q", err, path)
+				t.Errorf("invalid config: err = %v, expected to contain %q", err, path)
 			}
 		})
 	}
@@ -80,18 +80,18 @@ func TestRunConfigErrors(t *testing.T) {
 
 func TestRunExecsClaude(t *testing.T) {
 	if os.Getenv("ORQ_TEST_EXEC") == "1" {
-		t.Fatal(Run([]string{"fable", "haiku", "-p", "faz isso"}, os.Environ()))
+		t.Fatal(Run([]string{"fable", "haiku", "-p", "do this"}, os.Environ()))
 	}
 	xdg := isolate(t)
 	writeFile(t, filepath.Join(xdg, "orq", "config.json"),
-		`{"presets":{"padrao":{"designer":{"model":"opus"}}}}`)
+		`{"presets":{"default":{"designer":{"model":"opus"}}}}`)
 	dir := fakeClaude(t, "#!/bin/sh\nprintf '%s\\n' \"$ORQ_TEAM\" \"$@\"\nexit 7\n")
 
 	p, err := team.Resolve(
 		"",
 		team.Preset{"executor": {Model: "haiku"}},
 		team.Config{},
-		team.Config{Presets: map[string]team.Preset{"padrao": {"designer": {Model: "opus"}}}},
+		team.Config{Presets: map[string]team.Preset{"default": {"designer": {Model: "opus"}}}},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -106,12 +106,12 @@ func TestRunExecsClaude(t *testing.T) {
 	out, err := cmd.Output()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 7 {
-		t.Fatalf("o código de saída do claude deveria passar intacto: %v", err)
+		t.Fatalf("claude's exit code should pass through unchanged: %v", err)
 	}
 	want := "explorer=haiku,oracle=opus,designer=opus,executor=haiku\n" +
-		"--agents\n" + agents + "\n--model\nfable\n-p\nfaz isso\n"
+		"--agents\n" + agents + "\n--model\nfable\n-p\ndo this\n"
 	if string(out) != want {
-		t.Errorf("saída = %q, esperado %q", out, want)
+		t.Errorf("output = %q, expected %q", out, want)
 	}
 }
 
@@ -122,11 +122,11 @@ func TestCommand(t *testing.T) {
 		args []string
 		env  []string
 	}{
-		{"padrões", nil, nil, []string{"ORQ_TEAM=" + padrao, "ANTHROPIC_MODEL=opus"}},
+		{"defaults", nil, nil, []string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"}},
 		{
-			"opções nomeadas",
+			"named options",
 			[]string{
-				"--orquestrador",
+				"--orchestrator",
 				"sonnet",
 				"--executor",
 				"haiku",
@@ -139,7 +139,7 @@ func TestCommand(t *testing.T) {
 			[]string{"ORQ_TEAM=explorer=haiku,oracle=sonnet,designer=sonnet,executor=haiku"},
 		},
 		{
-			"opção com = depois das do claude",
+			"option with = after claude's own options",
 			[]string{"--resume", "abc", "--reviewer=haiku"},
 			[]string{"--resume", "abc"},
 			[]string{
@@ -148,7 +148,7 @@ func TestCommand(t *testing.T) {
 			},
 		},
 		{
-			"último --reviewer e --oracle vale o último",
+			"last --reviewer and --oracle: the last one wins",
 			[]string{"--reviewer", "haiku", "--oracle", "fable"},
 			nil,
 			[]string{
@@ -157,44 +157,44 @@ func TestCommand(t *testing.T) {
 			},
 		},
 		{
-			"atalho com argumentos vazios e com espaço",
-			[]string{"fable", "haiku", "faz isso", ""},
-			[]string{"--model", "fable", "faz isso", ""},
+			"shortcut with empty and spaced arguments",
+			[]string{"fable", "haiku", "do this", ""},
+			[]string{"--model", "fable", "do this", ""},
 			[]string{"ORQ_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=haiku"},
 		},
 		{
-			"prompt que começa com nome de modelo",
-			[]string{"opus faz isso"},
-			[]string{"opus faz isso"},
-			[]string{"ORQ_TEAM=" + padrao, "ANTHROPIC_MODEL=opus"},
+			"prompt that starts with a model name",
+			[]string{"opus do this"},
+			[]string{"opus do this"},
+			[]string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
 		},
 		{
-			"ID completo no orquestrador",
-			[]string{"--orquestrador", "claude-opus-5-6", "-c"},
+			"full ID for the orchestrator",
+			[]string{"--orchestrator", "claude-opus-5-6", "-c"},
 			[]string{"--model", "claude-opus-5-6", "-c"},
-			[]string{"ORQ_TEAM=" + padrao},
+			[]string{"ORQ_TEAM=" + defaultTeam},
 		},
 		{
-			"opção do claude com = passa intacta",
-			[]string{"--model=haiku", "-p", "oi"},
-			[]string{"--model=haiku", "-p", "oi"},
-			[]string{"ORQ_TEAM=" + padrao, "ANTHROPIC_MODEL=opus"},
+			"claude option with = passes unchanged",
+			[]string{"--model=haiku", "-p", "hi"},
+			[]string{"--model=haiku", "-p", "hi"},
+			[]string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
 		},
 		{
-			"nada depois de -- é interpretado",
+			"nothing after -- is interpreted",
 			[]string{"mcp", "add", "x", "--", "cmd", "--executor", "y"},
 			[]string{"mcp", "add", "x", "--", "cmd", "--executor", "y"},
-			[]string{"ORQ_TEAM=" + padrao, "ANTHROPIC_MODEL=opus"},
+			[]string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
 		},
 		{
-			"--agents depois de -- passa intacto",
+			"--agents after -- passes unchanged",
 			[]string{"--", "--agents", "{}", "--preset", "x"},
 			[]string{"--", "--agents", "{}", "--preset", "x"},
-			[]string{"ORQ_TEAM=" + padrao, "ANTHROPIC_MODEL=opus"},
+			[]string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
 		},
 		{
-			"preset barato sem orquestrador por flag",
-			[]string{"--preset", "barato"},
+			"cheap preset without orchestrator by flag",
+			[]string{"--preset", "cheap"},
 			nil,
 			[]string{
 				"ORQ_TEAM=explorer=haiku,oracle=opus,designer=haiku,executor=haiku",
@@ -202,13 +202,13 @@ func TestCommand(t *testing.T) {
 			},
 		},
 		{
-			"preset com = e orquestrador por flag",
-			[]string{"--preset=barato", "--orquestrador", "fable"},
+			"preset with = and orchestrator by flag",
+			[]string{"--preset=cheap", "--orchestrator", "fable"},
 			[]string{"--model", "fable"},
 			[]string{"ORQ_TEAM=explorer=haiku,oracle=opus,designer=haiku,executor=haiku"},
 		},
 		{
-			"papéis trocados por flag",
+			"roles swapped by flag",
 			[]string{"--oracle", "fable", "--explorer", "sonnet", "--designer", "opus"},
 			nil,
 			[]string{
@@ -217,7 +217,7 @@ func TestCommand(t *testing.T) {
 			},
 		},
 		{
-			"executor com ID completo",
+			"executor with full ID",
 			[]string{"--executor", "claude-sonnet-5-5"},
 			nil,
 			[]string{
@@ -226,7 +226,7 @@ func TestCommand(t *testing.T) {
 			},
 		},
 		{
-			"atalho posicional com ID completo e resto",
+			"positional shortcut with full ID and the rest",
 			[]string{"fable", "claude-haiku-5-5", "-c"},
 			[]string{"--model", "fable", "-c"},
 			[]string{
@@ -253,10 +253,10 @@ func TestCommand(t *testing.T) {
 				t.Fatal(err)
 			}
 			if want := append([]string{"--agents", agents}, tt.args...); !slices.Equal(args, want) {
-				t.Errorf("args = %q, esperado %q", args, want)
+				t.Errorf("args = %q, expected %q", args, want)
 			}
 			if !slices.Equal(env, tt.env) {
-				t.Errorf("env = %q, esperado %q", env, tt.env)
+				t.Errorf("env = %q, expected %q", env, tt.env)
 			}
 		})
 	}
@@ -268,20 +268,20 @@ func TestParseErrors(t *testing.T) {
 		in   []string
 		want string
 	}{
-		{"executor inválido", []string{"--executor", "gpt"}, "modelo inválido"},
-		{"reviewer sem valor", []string{"--reviewer"}, "modelo inválido"},
-		{"reviewer vazio", []string{"--reviewer="}, "modelo inválido"},
-		{"oracle com texto extra", []string{"--oracle", "claude-x, y"}, "modelo inválido"},
-		{"preset sem valor", []string{"--preset"}, "--preset"},
-		{"preset vazio", []string{"--preset="}, "--preset"},
-		{"agents separado", []string{"--agents", "{}"}, "--agents"},
-		{"agents com =", []string{"--agents={}"}, "--agents"},
+		{"invalid executor", []string{"--executor", "gpt"}, "invalid model"},
+		{"reviewer without value", []string{"--reviewer"}, "invalid model"},
+		{"empty reviewer", []string{"--reviewer="}, "invalid model"},
+		{"oracle with extra text", []string{"--oracle", "claude-x, y"}, "invalid model"},
+		{"preset without value", []string{"--preset"}, "--preset"},
+		{"empty preset", []string{"--preset="}, "--preset"},
+		{"agents as separate argument", []string{"--agents", "{}"}, "--agents"},
+		{"agents with =", []string{"--agents={}"}, "--agents"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := parse(tt.in)
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Errorf("parse(%q) err = %v, esperado conter %q", tt.in, err, tt.want)
+				t.Errorf("parse(%q) err = %v, expected to contain %q", tt.in, err, tt.want)
 			}
 		})
 	}
@@ -290,6 +290,6 @@ func TestParseErrors(t *testing.T) {
 func TestMergeEnv(t *testing.T) {
 	got := MergeEnv([]string{"PATH=/bin", "ORQ_TEAM=x"}, []string{"ORQ_TEAM=y"})
 	if want := []string{"PATH=/bin", "ORQ_TEAM=y"}; !slices.Equal(got, want) {
-		t.Errorf("MergeEnv = %q, esperado %q", got, want)
+		t.Errorf("MergeEnv = %q, expected %q", got, want)
 	}
 }

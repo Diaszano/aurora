@@ -1,4 +1,4 @@
-// Package hook injeta no início da sessão as regras do modo orquestrador.
+// Package hook injects the orchestrator mode rules at the start of the session.
 package hook
 
 import (
@@ -18,7 +18,7 @@ type event struct {
 	Source        string `json:"source"`
 }
 
-// Run lê o evento do hook em stdin e, numa sessão aberta pelo orq, escreve as regras em stdout.
+// Run reads the hook event from stdin and, in a session opened by orq, writes the rules to stdout.
 func Run(stdin io.Reader, stdout io.Writer) error {
 	var in event
 	if err := json.NewDecoder(stdin).Decode(&in); err != nil {

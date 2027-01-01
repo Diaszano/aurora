@@ -5,7 +5,7 @@
     {
       "name": "orq",
       "source": "./plugin",
-      "description": "Modo orquestrador para o Claude Code: um modelo planeja e delega a um time de especialistas."
+      "description": "Orchestrator mode for Claude Code: one model plans and delegates to a team of specialists."
     }
   ]
 }
