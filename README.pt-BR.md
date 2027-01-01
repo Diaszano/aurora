@@ -80,15 +80,19 @@ O plugin e o binário precisam ser da mesma versão, e o `orq` precisa estar no 
 ## Como funciona
 
 1. O comando `orq` (`cmd/orq`) lê as opções e a config, monta o time e abre o `claude` com `--agents` (um agente por papel, com o modelo e o esforço do time) e com `ORQ_TEAM` no ambiente, uma lista `papel=modelo`. Os outros argumentos vão intactos. O modelo do orquestrador vai em `--model` quando veio de uma opção ou do atalho, e em `ANTHROPIC_MODEL` quando veio de um preset ou da config, para que um `--model` do usuário continue vencendo. Um `ANTHROPIC_MODEL` já exportado no shell perde para o do preset. O `orq` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
-2. O hook chama `orq hook`, que lê `ORQ_TEAM` e injeta as regras do `SKILL.md` embutido no binário. Sem a variável, não faz nada: o `claude` normal não muda. Depois de editar o `SKILL.md`, refaça o `go build`.
+2. O hook chama `orq hook`, que lê o estado da sessão e injeta as regras do `SKILL.md` embutido no binário. Um `claude` comum, sem `/orq` nem `ORQ_TEAM`, não recebe regras nem bloqueio. O estado de cada sessão é um arquivo em `<diretório de cache do usuário>/orq/sessions/<id da sessão>.json`: `~/Library/Caches` no macOS, `$XDG_CACHE_HOME` ou `~/.cache` no Linux. Arquivos com mais de 30 dias são apagados quando uma sessão começa. Depois de editar o `SKILL.md`, refaça o `go build`.
+   - `SessionStart`: com `ORQ_TEAM`, liga o modo, também ao retomar uma sessão que tinha `/orq off`. Também esconde `ORQ_TEAM` do Bash da sessão, para que um `claude` aberto de dentro não herde o modo. Depois da compactação, injeta as regras de novo com a última escolha do `/orq`, também em um `claude` comum em que o `/orq` foi usado.
+   - `/orq` e `/orq off`: o hook grava a escolha. Argumentos inválidos não mudam nada.
+   - `PreToolUse`: bloqueia `Edit`, `Write` e `NotebookEdit` feitos pela sessão principal dentro do projeto. Ficam livres: subagentes, `.orq/`, Markdown em `docs/` (na raiz do repositório git ou da worktree que contém o arquivo, ou na raiz do projeto fora do git) e tudo fora do projeto. Se o hook falhar, a edição passa e o erro aparece.
 3. O orquestrador delega para `orq:explorer`, `orq:oracle`, `orq:designer` e `orq:executor`, cada um com o modelo do time.
 
 ## Limites
 
-- "O orquestrador não edita arquivos" é uma instrução, não um bloqueio técnico.
 - Opções que desligam hooks, como `--safe-mode`, impedem o modo de ligar.
-- Um `claude` aberto de dentro de uma sessão `orq` herda o modo.
-- Plugin e binário de versões diferentes deixam o modo desligado, porque a variável mudou de nome. Resolve-se com o `go build`.
+- Bash e ferramentas de servidores MCP que editam arquivos ainda conseguem alterar o projeto. Só `Edit`, `Write` e `NotebookEdit` são bloqueados.
+- Em uma sessão aberta em uma worktree, a cópia principal conta como fora do projeto, então edições nela não são bloqueadas.
+- Sem o `orq` no `PATH`, `/orq` é só uma instrução. Nada é gravado e nada é bloqueado.
+- Atualize o plugin e o binário juntos, e depois abra uma sessão nova. Um binário antigo com o plugin novo liga o modo, mas sem o bloqueio e sem gravar o `/orq`.
 - `--agents` não pode ser combinado com o `orq`: o `orq` para com erro, em vez de descartar um dos dois times.
 - A config só vale ao abrir pelo `orq`.
 

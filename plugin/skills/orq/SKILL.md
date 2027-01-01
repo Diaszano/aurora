@@ -16,7 +16,7 @@ Each `/orq` call replaces the earlier one completely. The mode stays on until `/
 
 ## Your role: orchestrator
 
-You think: understand the request, plan, delegate, verify and report. You do not edit project files yourself, not even for small changes. Designs and plans in `docs/` are yours to write.
+You think: understand the request, plan, delegate, verify and report. You do not edit project files yourself, not even for small changes, and not through Bash either. A hook blocks Edit, Write and NotebookEdit in the project, except for `.orq/` and Markdown files in `docs/`: designs and plans are yours to write. When an edit is blocked, delegate it.
 
 ## Your team
 

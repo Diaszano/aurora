@@ -80,15 +80,19 @@ The plugin and the binary must be the same version, and `orq` must be in the `PA
 ## How it works
 
 1. The `orq` command (`cmd/orq`) reads the options and the config, builds the team and opens `claude` with `--agents` (one agent per role, with the team's model and effort) and with `ORQ_TEAM` in the environment, a `role=model` list. The other arguments go through unchanged. The orchestrator's model goes in `--model` when it came from an option or the shortcut, and in `ANTHROPIC_MODEL` when it came from a preset or the config, so that a user's `--model` still wins. An `ANTHROPIC_MODEL` already exported in the shell loses to the preset's. `orq` is replaced by `claude` (exec), which keeps the terminal, the signals and the exit code.
-2. The hook calls `orq hook`, which reads `ORQ_TEAM` and injects the rules from the `SKILL.md` embedded in the binary. Without the variable, it does nothing: the normal `claude` does not change. After editing `SKILL.md`, run `go build` again.
+2. The hook calls `orq hook`, which reads the state of the session and injects the rules from the `SKILL.md` embedded in the binary. A normal `claude`, without `/orq` or `ORQ_TEAM`, gets no rules and no block. The state of each session is a file in `<user cache dir>/orq/sessions/<session id>.json`: `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux. Files older than 30 days are removed when a session starts. After editing `SKILL.md`, run `go build` again.
+   - `SessionStart`: with `ORQ_TEAM`, turns the mode on, also when resuming a session that had `/orq off`. It also hides `ORQ_TEAM` from the session's Bash, so a `claude` opened from inside does not inherit the mode. After compaction, it injects the rules again with the last `/orq` choice, also in a plain `claude` where `/orq` was used.
+   - `/orq` and `/orq off`: the hook records the choice. Invalid arguments change nothing.
+   - `PreToolUse`: blocks `Edit`, `Write` and `NotebookEdit` by the main session inside the project. These stay free: subagents, `.orq/`, Markdown in `docs/` (both at the root of the git repository or worktree that holds the file, or of the project outside git), and everything outside the project. If the hook fails, the edit goes through and the error is shown.
 3. The orchestrator delegates to `orq:explorer`, `orq:oracle`, `orq:designer` and `orq:executor`, each with the team's model.
 
 ## Limits
 
-- "The orchestrator does not edit files" is an instruction, not a technical block.
 - Options that disable hooks, such as `--safe-mode`, prevent the mode from turning on.
-- A `claude` opened from inside an `orq` session inherits the mode.
-- A plugin and a binary of different versions leave the mode off, because the variable changed name. Fix it with `go build`.
+- Bash and MCP tools that edit files can still change the project. Only `Edit`, `Write` and `NotebookEdit` are blocked.
+- In a session opened in a worktree, the main checkout counts as outside the project, so edits there are not blocked.
+- Without `orq` in the `PATH`, `/orq` is only an instruction. Nothing is recorded and nothing is blocked.
+- Update the plugin and the binary together, then open a new session. An old binary with the new plugin turns the mode on, but without the guard and without recording `/orq`.
 - `--agents` cannot be combined with `orq`: `orq` stops with an error, instead of discarding one of the two teams.
 - The config only applies when opening through `orq`.
 
