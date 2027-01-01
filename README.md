@@ -77,6 +77,24 @@ The plugin brings the skill, the agents and the hook. The `aurora` command in th
 
 The plugin and the binary must be the same version, and `aurora` must be in the `PATH`. Without it, the mode does not turn on.
 
+## Coming from orq
+
+The project was called `orq` until 0.5.0. No old name works: not the command, the plugin, the variables or the folders. Run these commands first, in this order:
+
+```bash
+claude plugin uninstall orq@orq
+claude plugin marketplace remove orq
+mv ~/.config/orq ~/.config/aurora
+rm ~/.local/bin/orq
+```
+
+Then:
+
+1. Follow the installation above.
+2. In each project with a config, rename `.orq/` to `.aurora/`.
+3. Without moving the config, `aurora` opens with the `default` team, and it does not warn you.
+4. Open a new session. The sessions that were already open keep the old plugin.
+
 ## How it works
 
 1. The `aurora` command (`cmd/aurora`) reads the options and the config, builds the team and opens `claude` with `--agents` (one agent per role, with the team's model and effort) and with `AURORA_TEAM` in the environment, a `role=model` list. The other arguments go through unchanged. The orchestrator's model goes in `--model` when it came from an option or the shortcut, and in `ANTHROPIC_MODEL` when it came from a preset or the config, so that a user's `--model` still wins. An `ANTHROPIC_MODEL` already exported in the shell loses to the preset's. `aurora` is replaced by `claude` (exec), which keeps the terminal, the signals and the exit code.

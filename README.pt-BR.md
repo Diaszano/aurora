@@ -77,6 +77,24 @@ O plugin leva a skill, os agentes e o hook. O comando `aurora` do terminal é o 
 
 O plugin e o binário precisam ser da mesma versão, e o `aurora` precisa estar no `PATH`. Sem ele, o modo não liga.
 
+## Vindo do orq
+
+O projeto se chamava `orq` até a 0.5.0. Nenhum nome antigo funciona: nem o comando, nem o plugin, nem as variáveis ou as pastas. Rode estes comandos primeiro, nesta ordem:
+
+```bash
+claude plugin uninstall orq@orq
+claude plugin marketplace remove orq
+mv ~/.config/orq ~/.config/aurora
+rm ~/.local/bin/orq
+```
+
+Depois:
+
+1. Siga a instalação acima.
+2. Em cada projeto com config, renomeie `.orq/` para `.aurora/`.
+3. Sem mover a config, o `aurora` abre com o time `default`, e não avisa.
+4. Abra uma sessão nova. As que já estavam abertas continuam com o plugin antigo.
+
 ## Como funciona
 
 1. O comando `aurora` (`cmd/aurora`) lê as opções e a config, monta o time e abre o `claude` com `--agents` (um agente por papel, com o modelo e o esforço do time) e com `AURORA_TEAM` no ambiente, uma lista `papel=modelo`. Os outros argumentos vão intactos. O modelo do orquestrador vai em `--model` quando veio de uma opção ou do atalho, e em `ANTHROPIC_MODEL` quando veio de um preset ou da config, para que um `--model` do usuário continue vencendo. Um `ANTHROPIC_MODEL` já exportado no shell perde para o do preset. O `aurora` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
