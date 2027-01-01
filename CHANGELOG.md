@@ -1,3 +1,9 @@
+## [0.6.0](https://github.com/Diaszano/aurora/compare/v0.5.0...v0.6.0) (2027-01-01)
+
+### Features
+
+* rename the project to aurora ([#6](https://github.com/Diaszano/aurora/issues/6)) ([d4e421d](https://github.com/Diaszano/aurora/commit/d4e421d503d71e72d2bd0fc308894185363e56a2))
+
 ## [0.5.0](https://github.com/Diaszano/orq/compare/v0.4.0...v0.5.0) (2027-01-01)
 
 ### Features
