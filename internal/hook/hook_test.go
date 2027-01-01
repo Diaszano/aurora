@@ -150,6 +150,22 @@ func TestStartPlain(t *testing.T) {
 	}
 }
 
+func TestStartPlainClear(t *testing.T) {
+	isolate(t)
+	if err := saveState("s1", state{On: true, Args: "haiku"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := runInput(
+		t,
+		`{"hook_event_name":"SessionStart","session_id":"s1","source":"clear"}`,
+	); got != "" {
+		t.Errorf("output = %q, expected empty", got)
+	}
+	if _, found, err := loadState("s1"); err != nil || found {
+		t.Errorf("found = %v, err = %v; want state removed", found, err)
+	}
+}
+
 func TestStartWithoutCache(t *testing.T) {
 	isolate(t)
 	cache, err := os.UserCacheDir()
@@ -168,18 +184,36 @@ func TestStartWithoutCache(t *testing.T) {
 
 func TestStartEnvFile(t *testing.T) {
 	tests := []struct {
-		name string
-		team string
-		want string
+		name    string
+		initial string
+		team    string
+		want    string
 	}{
-		{name: "with team", team: teamValue, want: "export A=1\nunset AURORA_TEAM\n"},
-		{name: "without team", team: "", want: "export A=1\n"},
+		{
+			name:    "with team",
+			initial: "export A=1\n",
+			team:    teamValue,
+			want:    "export A=1\nunset AURORA_TEAM\n",
+		},
+		{
+			name:    "without trailing newline",
+			initial: "export A=1",
+			team:    teamValue,
+			want:    "export A=1\nunset AURORA_TEAM\n",
+		},
+		{
+			name:    "already unset",
+			initial: "export A=1\nunset AURORA_TEAM\n",
+			team:    teamValue,
+			want:    "export A=1\nunset AURORA_TEAM\n",
+		},
+		{name: "without team", initial: "export A=1\n", team: "", want: "export A=1\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
 			envFile := filepath.Join(t.TempDir(), "env")
-			if err := os.WriteFile(envFile, []byte("export A=1\n"), 0o600); err != nil {
+			if err := os.WriteFile(envFile, []byte(tt.initial), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("CLAUDE_ENV_FILE", envFile)

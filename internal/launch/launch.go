@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -30,6 +31,7 @@ var roleFlags = map[string]string{
 
 func parse(args []string) (launch, error) {
 	l := launch{flags: team.Preset{}}
+	hasModelFlag := false
 
 	if len(args) > 0 && team.IsModel(args[0]) {
 		l.flags[team.Orchestrator] = team.Choice{Model: args[0]}
@@ -51,14 +53,18 @@ func parse(args []string) (launch, error) {
 		name, value, hasValue := strings.Cut(arg, "=")
 		if name == "--agents" {
 			return launch{}, errors.New(
-				"aurora already sets --agents with the team; to use your own agents, open claude directly",
+				"aurora already sets --agents with the team; " +
+					"to use your own agents, open claude directly",
 			)
+		}
+		if name == "--model" {
+			hasModelFlag = true
 		}
 		if name != "--preset" && roleFlags[name] == "" {
 			l.args = append(l.args, arg)
 			continue
 		}
-		if !hasValue && len(args) > 0 {
+		if !hasValue && len(args) > 0 && (name != "--preset" || !strings.HasPrefix(args[0], "-")) {
 			value, args = args[0], args[1:]
 		}
 		if name == "--preset" {
@@ -77,6 +83,11 @@ func parse(args []string) (launch, error) {
 			)
 		}
 		l.flags[roleFlags[name]] = team.Choice{Model: value}
+	}
+	if hasModelFlag && l.flags[team.Orchestrator].Model != "" {
+		return launch{}, errors.New(
+			"cannot combine --model with an orchestrator model; use one or the other",
+		)
 	}
 	return l, nil
 }
@@ -118,6 +129,50 @@ func envValue(environ []string, key string) string {
 	return ""
 }
 
+func isExecutable(path string) (found, ok bool) {
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return false, false
+	}
+	return true, info.Mode()&0o111 != 0
+}
+
+func lookPath(file, pathEnv string) (string, error) {
+	if strings.Contains(file, "/") {
+		found, ok := isExecutable(file)
+		if ok {
+			return file, nil
+		}
+		if found {
+			return "", fmt.Errorf("%s found at %s, but it is not executable", file, file)
+		}
+		return "", fmt.Errorf("%s command not found", file)
+	}
+	nonExec := ""
+	for _, dir := range filepath.SplitList(pathEnv) {
+		isDot := dir == "" || dir == "."
+		searchDir := dir
+		if searchDir == "" {
+			searchDir = "."
+		}
+		candidate := filepath.Join(searchDir, file)
+		found, ok := isExecutable(candidate)
+		if ok {
+			if isDot {
+				return "", exec.ErrDot
+			}
+			return candidate, nil
+		}
+		if found && nonExec == "" {
+			nonExec = candidate
+		}
+	}
+	if nonExec != "" {
+		return "", fmt.Errorf("%s found at %s, but it is not executable", file, nonExec)
+	}
+	return "", fmt.Errorf("%s command not found in PATH", file)
+}
+
 // Run interprets the aurora arguments and replaces the process with claude, using the environ environment.
 func Run(cliArgs, environ []string) error {
 	l, err := parse(cliArgs)
@@ -142,9 +197,9 @@ func Run(cliArgs, environ []string) error {
 	if err != nil {
 		return err
 	}
-	claude, err := exec.LookPath("claude")
+	claude, err := lookPath("claude", envValue(environ, "PATH"))
 	if err != nil {
-		return errors.New("claude command not found in PATH")
+		return err
 	}
 	args, env, err := l.command(p)
 	if err != nil {

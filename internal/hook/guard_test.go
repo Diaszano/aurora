@@ -39,6 +39,16 @@ func newRepo(t *testing.T) string {
 	if err := os.Symlink("loop.md", filepath.Join(root, "docs", "loop.md")); err != nil {
 		t.Fatal(err)
 	}
+	dangling := map[string]string{
+		"dangling-loop.md": "nonexistent/../dangling-loop.md",
+		"cycle-a.md":       "nonexistent/../cycle-b.md",
+		"cycle-b.md":       "nonexistent/../cycle-a.md",
+	}
+	for name, target := range dangling {
+		if err := os.Symlink(target, filepath.Join(root, "docs", name)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return root
 }
 
@@ -220,6 +230,16 @@ func TestGuardErrors(t *testing.T) {
 			session: "s1",
 			input:   toolInput{FilePath: root + "/docs/loop.md"},
 		},
+		{
+			name:    "dangling symlink loop",
+			session: "s1",
+			input:   toolInput{FilePath: root + "/docs/dangling-loop.md"},
+		},
+		{
+			name:    "dangling symlink two-node cycle",
+			session: "s1",
+			input:   toolInput{FilePath: root + "/docs/cycle-a.md"},
+		},
 	}
 	for _, c := range tests {
 		t.Run(c.name, func(t *testing.T) {
@@ -242,5 +262,23 @@ func TestGuardErrors(t *testing.T) {
 				t.Errorf("error = %v, expected an error other than ErrBlocked", err)
 			}
 		})
+	}
+}
+
+func TestGuardCaseInsensitive(t *testing.T) {
+	if !withinCase("/Users/Dev/App", "/users/dev/app/main.go", true) {
+		t.Error("expected case-insensitive path inside root to match")
+	}
+	if withinCase("/Users/Dev/App", "/users/dev/app-other/main.go", true) {
+		t.Error("expected sibling with same prefix not to match")
+	}
+	if !exemptCase("/users/dev/app/Docs/plan.MD", "/Users/Dev/App", true) {
+		t.Error("expected Docs/plan.MD to be exempt on case-insensitive FS")
+	}
+	if !exemptCase("/users/dev/app/.Aurora/config.jsonc", "/Users/Dev/App", true) {
+		t.Error("expected .Aurora/config.jsonc to be exempt on case-insensitive FS")
+	}
+	if exemptCase("/users/dev/app/main.go", "/Users/Dev/App", true) {
+		t.Error("expected main.go not to be exempt")
 	}
 }
