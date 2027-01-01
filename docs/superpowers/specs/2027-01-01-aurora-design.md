@@ -47,7 +47,7 @@ Instalação das ferramentas:
 
 ## Entrega
 
-Três PRs, nesta ordem, cada um com seu plano:
+Três PRs, nesta ordem, cada um com seu plano. Cada branch sai da `main` depois do merge e da release do PR anterior; não é uma pilha:
 
 1. `refactor/rename-to-aurora`
 2. `feat/precise-edit-guard`
@@ -71,6 +71,8 @@ Nenhum commit usa `!` ou `BREAKING CHANGE`, que publicariam a 1.0.0.
 | `<cache>/orq/sessions` | `<cache>/aurora/sessions` |
 
 - O comportamento não muda. Os testes mudam só nos nomes.
+- O PR também troca o nome em `go.mod`, `.gitignore`, `marketplace.json`, `plugin.json`, `hooks.json` e em qualquer configuração de CI, release ou ferramenta que o cite.
+- O nome está livre na conta do GitHub, no `PATH` do usuário e no registro do `mise`.
 - `CHANGELOG.md` e os designs e planos anteriores ficam como estão: são histórico. **[decisão minha]**
 - O título do PR usa `feat:`, para publicar a 0.6.0.
 - Os READMEs trazem a migração de quem usava o `orq`: mover a config, trocar o plugin e o marketplace, apagar o binário antigo.
@@ -98,14 +100,20 @@ O arquivo é do projeto se está na raiz da sessão, como hoje, **ou** em qualqu
 | `projects/` e `plans/` no diretório de config do Claude (`CLAUDE_CONFIG_DIR` ou `~/.claude`) | memória e planos do Claude, mesmo quando a pasta pessoal é um repositório git |
 | fora do projeto | não é código do projeto |
 
+Arquivos de configuração, como `.gitignore` e `.serena/project.yml`, não entram na lista: a sessão delega a mudança. O que as próprias ferramentas gravam em disco não passa pelo hook e nunca é barrado.
+
 Os quatro primeiros valem a partir da raiz git do arquivo ou da sessão, como hoje. Subagentes continuam livres.
+
+### Quando o hook roda
+
+O `PreToolUse` passa a cobrir `Edit`, `Write`, `NotebookEdit`, `Bash` e as ferramentas MCP cujo servidor tem um dos dois nomes abaixo, inclusive na forma `mcp__plugin_serena_serena__...`.
 
 ### Ferramentas MCP
 
 Vale para qualquer nome de servidor que contenha `serena` ou `code-review-graph`, instalado como plugin ou à mão.
 
 - **serena, bloqueadas:** `create_text_file`, `replace_content`, `replace_in_files`, `replace_lines`, `replace_symbol_body`, `insert_after_symbol`, `insert_before_symbol`, `insert_at_line`, `delete_lines`, `rename_symbol`, `safe_delete_symbol`, `execute_shell_command`, `jet_brains_rename`, `jet_brains_move`, `jet_brains_inline_symbol`, `jet_brains_safe_delete`.
-- **`serena_repl`:** bloqueado só quando o código chama um método que edita: qualquer um de `s.edit` e `s.shell`, `s.fs.create_text_file`, `s.lsp.rename_symbol`, `s.lsp.safe_delete_symbol`, `s.jb.rename`, `s.jb.move`, `s.jb.safe_delete` e `s.jb.inline_symbol`. Ler, buscar, `s.info(...)` e `s.mem` ficam livres.
+- **`serena_repl`:** bloqueado só quando o código chama um método que edita: qualquer um de `s.edit` e `s.shell`, `s.fs.create_text_file`, `s.lsp.rename_symbol`, `s.lsp.safe_delete_symbol`, `s.jb.rename`, `s.jb.move`, `s.jb.safe_delete` e `s.jb.inline_symbol`. Ler, buscar, `s.info(...)` e `s.mem` ficam livres. A checagem é por expressão regular no texto do código; apelidos como `e = s.edit` escapam, e isso é aceito.
 - **code-review-graph:** `apply_refactor_tool` bloqueado, exceto com `dry_run: true`.
 - O resto fica livre, inclusive memórias e atualização do grafo.
 - Essas edições são barradas sem olhar o caminho, que é relativo ao projeto ativo no serena. Para Markdown em `docs/`, a sessão usa `Edit` ou `Write`. **[decisão minha]**
@@ -120,13 +128,15 @@ Bloqueia quando o destino é um caminho literal, dentro do projeto e fora da lis
 - `tee`;
 - `sed -i` e `perl -i`;
 - destino de `cp` e `mv`;
-- `git apply` e `patch`, sem olhar o caminho, exceto `git apply` com `--check` ou `--stat` e `patch` com `--dry-run`.
+- `git apply` e `patch`, sem olhar o caminho, inclusive com `--index` e `--3way`, exceto `git apply` com `--check` ou `--stat` e `patch` com `--dry-run`.
 
-Na dúvida, libera: destino com variável ou glob, comando que o analisador não entende, `cd` para um lugar não literal. Um `cd` literal muda a base dos caminhos relativos seguintes. Prefixos `rtk`, `rtk bypass` e `rtk proxy` são ignorados na análise.
+Na dúvida, libera: destino com variável ou glob, comando que o analisador não entende (inclusive heredoc malformado), conteúdo de `$(...)`, `cd` para um lugar não literal. Um `cd` literal muda a base dos caminhos relativos seguintes. O hook do rtk pode reescrever o comando antes ou depois do nosso, então os prefixos `rtk`, `rtk bypass` e `rtk proxy` são ignorados na análise, e o resultado é o mesmo nas duas formas.
 
 Ficam livres, mesmo mudando arquivos: `git` em geral, `wt`, `rm`, formatadores, geradores, `go`, `mise` e scripts. A instrução no `SKILL.md` continua dizendo para não editar por Bash. **[decisão minha]**
 
 ### Estado da sessão
+
+O `session_id` continua o mesmo ao retomar e ao compactar, já testado no Claude Code 2.1.352, e o hook recebe `source: "resume"`.
 
 - **`/aurora off` ao retomar:** reabrir com `aurora --resume` uma sessão que estava desligada mantém o modo desligado, e o modelo recebe uma linha dizendo isso e que `/aurora` liga. Se o modo estava ligado, vale o time novo e a escolha antiga do `/aurora` é descartada, como hoje.
 - **Esquecimento depois de 30 dias:** cada início e cada verificação do bloqueio renova a data do arquivo. Só some o estado de uma sessão parada por mais de 30 dias.
@@ -142,7 +152,7 @@ superpowers        ok       plugin 7.0.2
 serena             ok       plugin
 worktrunk          missing  wt: mise use -g worktrunk
 code-review-graph  ok       2.4.0
-rtk                missing  hook: rtk init -g --agent claude
+rtk                missing  hook: rtk init -g --auto-patch
 ```
 
 `doctor` e `setup` só valem como primeiro argumento. `aurora doctor` deixa de chegar ao `claude`; para o dele, `claude doctor`.
@@ -154,30 +164,32 @@ rtk                missing  hook: rtk init -g --agent claude
 3. Pergunta uma vez. Sem terminal interativo, só mostra, a menos que receba `--yes`.
 4. Roda em ordem, segue se um falhar e termina com o resultado do `doctor`.
 
-| Ferramenta | Programa | Ligação com o Claude Code |
-|---|---|---|
-| superpowers | — | plugin `superpowers@claude-plugins-official` |
-| serena | `serena` | servidor MCP no escopo do usuário |
-| worktrunk | `wt` | plugin `worktrunk@worktrunk` |
-| code-review-graph | `code-review-graph` | servidor MCP no escopo do usuário |
-| rtk | `rtk` | `rtk init -g --agent claude` |
+| Ferramenta | Programa | Ligação com o Claude Code | Como o `doctor` confere a ligação |
+|---|---|---|---|
+| superpowers | — | `claude plugin install superpowers@claude-plugins-official -s user` | `claude plugin list --json`, plugin `superpowers` ativo |
+| serena | `pypi:serena-agent` → `serena` | `serena setup claude-code` | plugin `serena` ativo ou servidor MCP `serena` registrado |
+| worktrunk | `worktrunk` → `wt` | `wt config plugins claude install` | plugin `worktrunk` ativo |
+| code-review-graph | `pypi:code-review-graph` → `code-review-graph` | `claude mcp add -s user code-review-graph -- code-review-graph serve` | servidor MCP `code-review-graph` registrado |
+| rtk | `rtk` | `rtk init -g --auto-patch` | `rtk init --show` informa o hook como ok |
 
-- Programas entram com `mise use -g`. Sem `mise`, o `setup` não instala programas: mostra o comando oficial de cada um.
-- Os marketplaces são adicionados antes dos plugins.
-- **serena:** a documentação oficial pede para não instalar por marketplace, então uma instalação nova usa o programa mais o servidor MCP. O plugin que o usuário já tem conta como `ok` e não é trocado. **[decisão minha]**
-- O `setup` não escreve no projeto atual nem altera o arquivo de inicialização do shell. O comando exato de cada ligação é confirmado no plano, com a prévia da própria ferramenta quando existir.
+- Programas entram com `mise use -g <nome>`. Sem `mise`, o `setup` não instala programas: mostra o comando oficial de cada um.
+- O marketplace oficial é adicionado antes, se faltar: `claude plugin marketplace add anthropics/claude-plugins-official`.
+- Servidor MCP registrado: `claude mcp get <nome>`. O plano confirma o código de saída quando o servidor não existe.
+- **serena:** a documentação oficial pede para não instalar por marketplace, então uma instalação nova usa o comando do próprio serena. O plugin que o usuário já tem conta como `ok` e não é trocado; nesse caso, o programa `serena` também não é exigido, porque o plugin usa `uvx`. **[decisão minha]**
+- **code-review-graph:** o `code-review-graph install` fica de fora, porque altera 14 arquivos no projeto atual (`.mcp.json`, `.gitignore`, skills). O `setup` só registra o servidor. **[decisão minha]**
+- O `setup` não escreve no projeto atual nem altera o arquivo de inicialização do shell. O do rtk altera `settings.json`, `CLAUDE.md` e `RTK.md` globais, e o `setup` diz isso antes de perguntar.
 
 ### Aviso ao abrir
 
-`aurora` procura `serena`, `wt`, `code-review-graph` e `rtk` no `PATH`. Se faltar algum, escreve uma linha no stderr apontando para `aurora setup` e abre normalmente. Plugins não são verificados aqui, porque isso atrasaria a abertura. **[decisão minha]**
+`aurora` procura `wt`, `code-review-graph` e `rtk` no `PATH`. O serena fica de fora porque pode vir só como plugin. Se faltar algum, escreve uma linha no stderr apontando para `aurora setup` e abre normalmente. Plugins não são verificados aqui, porque isso atrasaria a abertura. **[decisão minha]**
 
 ### Regras
 
-No `SKILL.md`, uma seção curta. Cada regra vale só se a ferramenta estiver disponível:
+No `SKILL.md`, uma seção curta e fixa. Ela diz ao modelo para aplicar cada regra só se a ferramenta aparecer na sessão: ele já vê suas skills e ferramentas, e o hook não verifica nada.
 
 - **superpowers:** planos são executados com subagentes. O modo direto, em que a sessão principal implementa, não é usado. Implementador é o `aurora:executor` e revisor é o `aurora:oracle`.
 - **worktrunk:** worktrees sempre por `wt`, nunca por `git worktree` direto.
-- **code-review-graph e serena:** a sessão principal usa para entender, medir impacto e revisar.
+- **code-review-graph e serena:** a sessão principal usa para entender, medir impacto e revisar. Se o projeto não tem grafo ou ele está velho, ela o cria ou atualiza com a ferramenta do próprio servidor.
 - **rtk:** nada a fazer; age sozinho no Bash.
 
 Nos agentes:
