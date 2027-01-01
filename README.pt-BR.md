@@ -165,6 +165,7 @@ Vindo do `orq` (≤ 0.5.0)? Veja [docs/migration-from-orq.md](docs/migration-fro
 mise install                 # ferramentas do mise.toml
 mise run hooks               # instala os hooks de git, uma vez por clone
 mise run ci                  # tudo o que o CI roda; não gasta tokens
+mise run snapshot            # dry run local do release em dist/ (não publica nada)
 mise run plugin-validate     # precisa do Claude Code
 ```
 

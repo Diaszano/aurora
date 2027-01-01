@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+version: 2
+
+before:
+  hooks:
+    - go mod tidy -diff
+    - go test ./... -count=1
+
+builds:
+  - id: aurora
+    main: ./cmd/aurora
+    binary: aurora
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - README.pt-BR.md
+      - config.schema.json
+
+checksum:
+  name_template: checksums.txt
+
+# semantic-release writes the notes, plugin.json version, and CHANGELOG.md
+changelog:
+  disable: true
+
+homebrew_casks:
+  - name: aurora
+    repository:
+      owner: Diaszano
+      name: homebrew-tap
+      branch: main
+      token: '{{ envOrDefault "HOMEBREW_TAP_TOKEN" "" }}'
+    commit_msg_template: "build(cask): update {{ .ProjectName }} version {{ .Tag }}"
+    homepage: https://github.com/Diaszano/aurora
+    description: Orchestrator mode for Claude Code with a team of specialists
+    binaries:
+      - aurora
+    caveats: |
+      Install or update the matching Claude Code plugin:
+        claude plugin marketplace add Diaszano/aurora
+        claude plugin install aurora@aurora
+    # No tap token (forks, local runs, or before secret setup): build archives, skip tap push.
+    skip_upload: '{{ if envOrDefault "HOMEBREW_TAP_TOKEN" "" }}false{{ else }}true{{ end }}'
+    # Unsigned binary: drop the quarantine attribute on macOS so Gatekeeper does not block it.
+    hooks:
+      post:
+        install_steps: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/aurora"]
+          end
+
+release:
+  github:
+    owner: Diaszano
+    name: aurora
+  # The release already exists when GoReleaser runs: keep its notes, add the archives.
+  mode: keep-existing

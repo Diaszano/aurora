@@ -86,6 +86,46 @@ jobs:
     secrets:
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
+  binaries:
+    name: Binaries
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["ubuntu-latest"]') }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.release.outputs.version }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup project
+        uses: Diaszano/workflows/actions/setup@v2
+        with:
+          cache-paths: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          cache-key-files: go.*
+
+      - name: Check Homebrew tap token
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "::warning::HOMEBREW_TAP_TOKEN is not set; publishing GitHub Release archives only and skipping Diaszano/homebrew-tap cask update."
+          fi
+
+      # Adds the archives and checksums to the release created by semantic-release
+      # and updates Casks/aurora.rb in Diaszano/homebrew-tap when HOMEBREW_TAP_TOKEN is set.
+      - name: Build and publish binaries
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: goreleaser release --clean
+
   # Every merge that does not become a version is still published, as a GitHub pre-release.
   prerelease:
     needs: [gate, release]

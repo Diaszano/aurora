@@ -1,5 +1,6 @@
 [tools]
 go = "1.27"
+goreleaser = "2.20"
 node = "26"
 actionlint = "1.7"
 shellcheck = "0.12"
@@ -25,14 +26,17 @@ run = [
   "go vet ./...",
   "go mod tidy -diff",
   "vxc lint -full-parse .",
+  "actionlint",
+  "shellcheck scripts/*.sh",
   "bash scripts/test-git-rules.sh",
+  "goreleaser check",
 ]
 
 [tasks.build]
 description = "Build aurora for Linux and macOS"
 run = [
-  "go build -o /dev/null ./cmd/aurora",
-  "GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/aurora",
+  "CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /dev/null ./cmd/aurora",
+  "CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags '-s -w' -o /dev/null ./cmd/aurora",
 ]
 
 [tasks.test]
@@ -54,6 +58,10 @@ run = "hk check --all"
 [tasks.vuln]
 description = "Scan for known vulnerabilities"
 run = "govulncheck ./..."
+
+[tasks.snapshot]
+description = "Local release dry run into dist/ (nothing is published)"
+run = "goreleaser release --snapshot --clean --skip=publish"
 
 [tasks.ci]
 description = "Everything CI runs"
