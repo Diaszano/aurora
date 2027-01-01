@@ -1,3 +1,9 @@
+## [0.4.0](https://github.com/Diaszano/orq/compare/v0.3.0...v0.4.0) (2027-01-01)
+
+### Features
+
+* switch the code and main docs to english ([#4](https://github.com/Diaszano/orq/issues/4)) ([f56244e](https://github.com/Diaszano/orq/commit/f56244ef94a2e4bd0c79ff1415d285131b6aa095))
+
 ## [0.3.0](https://github.com/Diaszano/orq/compare/v0.2.0...v0.3.0) (2027-01-01)
 
 ### Features
