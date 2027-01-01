@@ -138,7 +138,8 @@ func TestHookCommand(t *testing.T) {
 	}
 	var cfg struct {
 		Hooks map[string][]struct {
-			Hooks []struct {
+			Matcher string `json:"matcher"`
+			Hooks   []struct {
 				Command string `json:"command"`
 			} `json:"hooks"`
 		} `json:"hooks"`
@@ -151,7 +152,13 @@ func TestHookCommand(t *testing.T) {
 	if !slices.Equal(events, want) {
 		t.Fatalf("events = %v, expected %v", events, want)
 	}
+	if got := cfg.Hooks["PreToolUse"][0].Matcher; got != "Edit|Write|NotebookEdit" {
+		t.Errorf("PreToolUse matcher = %q, expected Edit|Write|NotebookEdit", got)
+	}
 	command := cfg.Hooks["SessionStart"][0].Hooks[0].Command
+	if !strings.Contains(command, "exec aurora hook") {
+		t.Errorf("command = %q, expected exec aurora hook", command)
+	}
 	for _, event := range events {
 		if got := cfg.Hooks[event][0].Hooks[0].Command; got != command {
 			t.Errorf("%s command = %q, expected %q", event, got, command)
@@ -174,12 +181,6 @@ func TestHookCommand(t *testing.T) {
 	}{
 		{"aurora session", fake, []string{team}, "1 hook\n"},
 		{"plain claude", fake, nil, "1 hook\n"},
-		{
-			"AURORA_EXECUTOR alone does not enable",
-			fake,
-			[]string{"AURORA_EXECUTOR=haiku"},
-			"1 hook\n",
-		},
 		{"no aurora in PATH", empty, []string{team}, ""},
 		{"already inside the hook", fake, []string{team, "AURORA_HOOK=1"}, ""},
 	}

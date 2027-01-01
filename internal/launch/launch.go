@@ -110,14 +110,13 @@ func (l launch) command(p team.Preset, hasAnthropicModel bool) ([]string, []stri
 	return append(args, l.args...), env, nil
 }
 
-// MergeEnv returns base with the variables in extra replacing those with the same key.
-func MergeEnv(base, extra []string) []string {
+func mergeEnv(base, extra []string) []string {
 	merged := slices.DeleteFunc(slices.Clone(base), func(kv string) bool {
 		key, _, _ := strings.Cut(kv, "=")
-		return slices.ContainsFunc(
-			extra,
-			func(e string) bool { return strings.HasPrefix(e, key+"=") },
-		)
+		return slices.ContainsFunc(extra, func(e string) bool {
+			ek, _, _ := strings.Cut(e, "=")
+			return ek == key
+		})
 	})
 	return append(merged, extra...)
 }
@@ -215,5 +214,5 @@ func Run(cliArgs, environ []string) error {
 	if err != nil {
 		return err
 	}
-	return execClaude(claude, append([]string{"claude"}, args...), MergeEnv(environ, env))
+	return execClaude(claude, append([]string{"claude"}, args...), mergeEnv(environ, env))
 }
