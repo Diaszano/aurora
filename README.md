@@ -56,12 +56,12 @@ JSON, read with the standard library:
 }
 ```
 
-Precedence, from highest to lowest: options, project, global, built-in. Merging is field by field. A preset created by the user fills in what is missing from the built-in `default`. Changing only the `model` drops the inherited `effort`, because the accepted effort depends on the model.
+Precedence, from highest to lowest: options, project, global, built-in. Merging is field by field. A preset you create takes anything it leaves out from the built-in `default`. Changing only the `model` drops the inherited `effort`, because the accepted effort depends on the model.
 
 - `model`: `fable`, `opus`, `sonnet`, `haiku`, or an ID starting with `claude-`.
 - `effort`: `low`, `medium`, `high`, `xhigh` or `max`. The orchestrator does not accept `effort`: use `/effort` in the session.
 - An unknown key, or an invalid role, preset, model or effort, is an error that shows the file path, and `claude` does not open. A missing file is not an error.
-- The project config only picks models and effort; it does not load prompts or commands, so cloning an unknown repository runs nothing.
+- The project config can only pick models and effort; it does not load prompts or commands, so cloning an unknown repository runs nothing.
 
 ## Installation
 

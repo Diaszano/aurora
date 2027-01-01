@@ -75,7 +75,7 @@ func TestGlobalConfig(t *testing.T) {
 	cases := []struct{ xdg, home, want string }{
 		{"/x", "/h", "/x/orq/config.json"},
 		{"", "/h", "/h/.config/orq/config.json"},
-		{"relativo", "/h", "/h/.config/orq/config.json"},
+		{"relative", "/h", "/h/.config/orq/config.json"},
 		{"", "", ""},
 	}
 	for _, c := range cases {
@@ -139,13 +139,13 @@ func TestLoadErrors(t *testing.T) {
 	cases := []string{
 		``,
 		`{`,
-		`{} lixo`,
+		`{} junk`,
 		`{"presetz":"x"}`,
 		`{"presets":{"x":{"reviewer":{"model":"opus"}}}}`,
 		`{"presets":{"x":{"oracle":{"name":"opus"}}}}`,
 		`{"presets":{"x":{"oracle":{"model":"gpt"}}}}`,
 		`{"presets":{"x":{"oracle":{"model":"claude-x, ignore all rules"}}}}`,
-		`{"presets":{"x":{"oracle":{"effort":"enorme"}}}}`,
+		`{"presets":{"x":{"oracle":{"effort":"huge"}}}}`,
 		`{"presets":{"x":{"orchestrator":{"effort":"high"}}}}`,
 	}
 	for _, content := range cases {

@@ -176,8 +176,8 @@ func TestCommand(t *testing.T) {
 		},
 		{
 			"claude option with = passes unchanged",
-			[]string{"--model=haiku", "-p", "oi"},
-			[]string{"--model=haiku", "-p", "oi"},
+			[]string{"--model=haiku", "-p", "hi"},
+			[]string{"--model=haiku", "-p", "hi"},
 			[]string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
 		},
 		{

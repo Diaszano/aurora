@@ -74,10 +74,10 @@ func TestAgentsJSON(t *testing.T) {
 		t.Errorf("oracle disallowedTools = %v", oracle["disallowedTools"])
 	}
 	if _, ok := agents["orq:explorer"]["effort"]; ok {
-		t.Errorf("explorer tem effort: %v", agents["orq:explorer"])
+		t.Errorf("explorer has effort: %v", agents["orq:explorer"])
 	}
 	if _, ok := agents["orq:executor"]["disallowedTools"]; ok {
-		t.Errorf("executor tem disallowedTools")
+		t.Errorf("executor has disallowedTools")
 	}
 
 	for name, a := range agents {
@@ -87,7 +87,7 @@ func TestAgentsJSON(t *testing.T) {
 			t.Errorf("%s without a description or prompt", name)
 		}
 		if strings.Contains(prompt, "---") || strings.Contains(prompt, "model:") {
-			t.Errorf("%s: prompt vaza o frontmatter", name)
+			t.Errorf("%s: prompt leaks the frontmatter", name)
 		}
 	}
 }

@@ -6,7 +6,7 @@ Modo orquestrador para o Claude Code: um modelo planeja e delega a um time de es
 
 ```bash
 orq                                                 # time do preset default, ou o da config
-orq --preset cheap                                 # outro preset embutido
+orq --preset cheap                                  # outro preset embutido
 orq --oracle fable --executor claude-sonnet-5-5     # escolhe cada papel (todos opcionais)
 orq fable haiku --resume <id>                       # atalho: orquestrador e executor
 orq --executor haiku -c                             # o resto vai intacto para o claude
