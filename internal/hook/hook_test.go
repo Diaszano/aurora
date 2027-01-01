@@ -20,10 +20,10 @@ const startup = `{"hook_event_name":"SessionStart","session_id":"s1","source":"s
 
 const compact = `{"hook_event_name":"SessionStart","session_id":"s1","source":"compact"}`
 
-func runInput(t *testing.T, input string) string {
+func runInput(t *testing.T, input string, env Env) string {
 	t.Helper()
 	var stdout bytes.Buffer
-	if err := Run(strings.NewReader(input), &stdout, testNow); err != nil {
+	if err := Run(strings.NewReader(input), &stdout, env, testNow); err != nil {
 		t.Fatalf("error = %v", err)
 	}
 	return stdout.String()
@@ -83,8 +83,7 @@ func TestRun(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
-			t.Setenv("AURORA_TEAM", tt.value)
-			got := runInput(t, tt.input)
+			got := runInput(t, tt.input, Env{Team: tt.value})
 			if len(tt.want) == 0 {
 				if got != "" {
 					t.Errorf("output = %q, expected empty", got)
@@ -107,7 +106,7 @@ func TestRun(t *testing.T) {
 
 func TestRunInvalidJSON(t *testing.T) {
 	var stdout bytes.Buffer
-	if err := Run(strings.NewReader("{"), &stdout, testNow); err == nil {
+	if err := Run(strings.NewReader("{"), &stdout, Env{}, testNow); err == nil {
 		t.Error("expected an error for invalid JSON")
 	}
 }
@@ -118,12 +117,14 @@ func TestStart(t *testing.T) {
 		for _, prior := range priors {
 			t.Run(source, func(t *testing.T) {
 				isolate(t)
-				t.Setenv("AURORA_TEAM", teamValue)
 				if err := saveState("s1", prior); err != nil {
 					t.Fatal(err)
 				}
 				input := `{"hook_event_name":"SessionStart","session_id":"s1","source":"` + source + `"}`
-				if got := runInput(t, input); !strings.Contains(got, teamValue) {
+				if got := runInput(t, input, Env{Team: teamValue}); !strings.Contains(
+					got,
+					teamValue,
+				) {
 					t.Errorf("output does not contain the team:\n%s", got)
 				}
 				got, found, err := loadState("s1")
@@ -143,6 +144,7 @@ func TestStartPlain(t *testing.T) {
 	if got := runInput(
 		t,
 		`{"hook_event_name":"SessionStart","session_id":"s1","source":"resume"}`,
+		Env{},
 	); got != "" {
 		t.Errorf("output = %q, expected empty", got)
 	}
@@ -160,6 +162,7 @@ func TestStartPlainClear(t *testing.T) {
 	if got := runInput(
 		t,
 		`{"hook_event_name":"SessionStart","session_id":"s1","source":"clear"}`,
+		Env{},
 	); got != "" {
 		t.Errorf("output = %q, expected empty", got)
 	}
@@ -180,8 +183,13 @@ func TestStartWithoutCache(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(cache, "aurora"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AURORA_TEAM", teamValue)
-	assertOrder(t, runInput(t, startup), teamValue, "edit guard is off", `Requested arguments: ""`)
+	assertOrder(
+		t,
+		runInput(t, startup, Env{Team: teamValue}),
+		teamValue,
+		"edit guard is off",
+		`Requested arguments: ""`,
+	)
 }
 
 func TestStartEnvFile(t *testing.T) {
@@ -227,10 +235,7 @@ func TestStartEnvFile(t *testing.T) {
 			if err := os.WriteFile(envFile, []byte(tt.initial), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("CLAUDE_ENV_FILE", envFile)
-			t.Setenv("AURORA_TEAM", tt.team)
-			t.Setenv("AURORA_UNSET_MODEL", tt.unsetModel)
-			runInput(t, startup)
+			runInput(t, startup, Env{Team: tt.team, UnsetModel: tt.unsetModel, EnvFile: envFile})
 			raw, err := os.ReadFile(envFile)
 			if err != nil {
 				t.Fatal(err)
@@ -258,21 +263,51 @@ func TestVersionWarning(t *testing.T) {
 	}
 
 	isolate(t)
-	t.Setenv("AURORA_TEAM", teamValue)
-	t.Setenv("CLAUDE_PLUGIN_ROOT", writePluginJSON(t, `{"version":"`+aurora.Version()+`"}`))
-	if got := runInput(t, startup); strings.Contains(got, "Warning:") {
+	same := writePluginJSON(t, `{"version":"`+aurora.Version()+`"}`)
+	if got := runInput(t, startup, Env{Team: teamValue, PluginRoot: same}); strings.Contains(
+		got,
+		"Warning:",
+	) {
 		t.Errorf("matching version produced warning:\n%s", got)
 	}
 
-	t.Setenv("CLAUDE_PLUGIN_ROOT", writePluginJSON(t, `{"version":"9.9.9"}`))
-	got := runInput(t, startup)
+	diff := writePluginJSON(t, `{"version":"9.9.9"}`)
+	got := runInput(t, startup, Env{Team: teamValue, PluginRoot: diff})
 	if !strings.Contains(got, aurora.Version()) || !strings.Contains(got, "9.9.9") {
 		t.Errorf("mismatched version missing warning:\n%s", got)
 	}
 
-	t.Setenv("CLAUDE_PLUGIN_ROOT", writePluginJSON(t, `{`))
-	if got := runInput(t, startup); strings.Contains(got, "Warning:") {
+	bad := writePluginJSON(t, `{`)
+	if got := runInput(t, startup, Env{Team: teamValue, PluginRoot: bad}); strings.Contains(
+		got,
+		"Warning:",
+	) {
 		t.Errorf("invalid plugin.json produced warning:\n%s", got)
+	}
+}
+
+func TestPruneOnlyOnStartup(t *testing.T) {
+	isolate(t)
+	if err := saveState("old", state{On: true}); err != nil {
+		t.Fatal(err)
+	}
+	oldPath, err := statePath("old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldTime := testNow.Add(-31 * 24 * time.Hour)
+	if err := os.Chtimes(oldPath, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+
+	runInput(t, compact, Env{})
+	if _, found, err := loadState("old"); err != nil || !found {
+		t.Fatalf("compact should not prune expired states: found=%v err=%v", found, err)
+	}
+
+	runInput(t, startup, Env{})
+	if _, found, err := loadState("old"); err != nil || found {
+		t.Errorf("startup should prune expired states: found=%v err=%v", found, err)
 	}
 }
 
@@ -317,13 +352,12 @@ func TestCompact(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
-			t.Setenv("AURORA_TEAM", tt.team)
 			if tt.prior != nil {
 				if err := saveState("s1", *tt.prior); err != nil {
 					t.Fatal(err)
 				}
 			}
-			got := runInput(t, compact)
+			got := runInput(t, compact, Env{Team: tt.team})
 			if tt.empty {
 				if got != "" {
 					t.Errorf("output = %q, expected empty", got)
@@ -351,12 +385,16 @@ func TestCompactUnreadableState(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AURORA_TEAM", teamValue)
-	assertOrder(t, runInput(t, compact), teamValue, "edit guard is off", `Requested arguments: ""`)
+	assertOrder(
+		t,
+		runInput(t, compact, Env{Team: teamValue}),
+		teamValue,
+		"edit guard is off",
+		`Requested arguments: ""`,
+	)
 
-	t.Setenv("AURORA_TEAM", "")
 	var stdout bytes.Buffer
-	if err := Run(strings.NewReader(compact), &stdout, testNow); err == nil {
+	if err := Run(strings.NewReader(compact), &stdout, Env{}, testNow); err == nil {
 		t.Error("expected an error without AURORA_TEAM")
 	}
 }
@@ -377,9 +415,7 @@ func assertOrder(t *testing.T, got string, parts ...string) {
 func TestStartCreatesEnvFile(t *testing.T) {
 	isolate(t)
 	envFile := filepath.Join(t.TempDir(), "env")
-	t.Setenv("CLAUDE_ENV_FILE", envFile)
-	t.Setenv("AURORA_TEAM", teamValue)
-	runInput(t, startup)
+	runInput(t, startup, Env{Team: teamValue, EnvFile: envFile})
 	raw, err := os.ReadFile(envFile)
 	if err != nil {
 		t.Fatal(err)
@@ -411,7 +447,7 @@ func TestCommandInvalidKeepsState(t *testing.T) {
 			if err := saveState("s1", prior); err != nil {
 				t.Fatal(err)
 			}
-			runInput(t, commandEvent(t, "aurora:aurora", args))
+			runInput(t, commandEvent(t, "aurora:aurora", args), Env{})
 			got, found, err := loadState("s1")
 			if err != nil || !found || got != prior {
 				t.Errorf("state = %+v, %v, %v; want %+v unchanged", got, found, err, prior)
@@ -422,7 +458,7 @@ func TestCommandInvalidKeepsState(t *testing.T) {
 
 func TestCommandInvalidWithoutState(t *testing.T) {
 	isolate(t)
-	runInput(t, commandEvent(t, "aurora:aurora", "gpt"))
+	runInput(t, commandEvent(t, "aurora:aurora", "gpt"), Env{})
 	if _, found, err := loadState("s1"); found || err != nil {
 		t.Errorf("found = %v, err = %v; want no state file", found, err)
 	}
@@ -489,7 +525,7 @@ func TestCommand(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := runInput(t, string(raw)); got != "" {
+			if got := runInput(t, string(raw), Env{}); got != "" {
 				t.Errorf("output = %q, expected empty", got)
 			}
 			got, _, err := loadState("s1")

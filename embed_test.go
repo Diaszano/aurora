@@ -15,8 +15,10 @@ func TestEmbedded(t *testing.T) {
 	if !strings.Contains(aurora.Skill, "\n---\n") {
 		t.Error("SKILL.md missing closing frontmatter delimiter")
 	}
-	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(aurora.Version()) {
-		t.Errorf("version = %q", aurora.Version())
+	v1 := aurora.Version()
+	v2 := aurora.Version()
+	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(v1) || v1 != v2 {
+		t.Errorf("version = %q, second call = %q", v1, v2)
 	}
 	for _, name := range []string{"pro.jsonc", "max.jsonc", "ultra.jsonc"} {
 		if _, err := aurora.Templates.ReadFile("templates/" + name); err != nil {

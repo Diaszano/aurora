@@ -18,7 +18,7 @@ const Orchestrator = "orchestrator"
 // Roles are the agent roles, in the order they appear in presets and in the format.
 var Roles = []string{"explorer", "oracle", "designer", "executor"}
 
-var modelID = regexp.MustCompile(`^claude-[A-Za-z0-9._:@\[\]-]+$`)
+var modelID = regexp.MustCompile(`\Aclaude-[A-Za-z0-9._:@\[\]-]+\z`)
 
 // IsModel reports whether s is an Aliases shortcut or a model ID starting with claude-.
 func IsModel(s string) bool { return IsAlias(s) || modelID.MatchString(s) }

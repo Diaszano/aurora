@@ -76,13 +76,16 @@ func GlobalConfig(xdg, home string) string {
 
 // Root returns the root of the git repository that contains dir, or dir outside a repository.
 func Root(dir string) string {
-	for d := dir; ; d = filepath.Dir(d) {
+	dir = filepath.Clean(dir)
+	for d := dir; ; {
 		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
 			return d
 		}
-		if filepath.Dir(d) == d {
+		parent := filepath.Dir(d)
+		if parent == d {
 			return dir
 		}
+		d = parent
 	}
 }
 

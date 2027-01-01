@@ -8,6 +8,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/Diaszano/gocore/envx"
+
 	"github.com/Diaszano/aurora"
 	"github.com/Diaszano/aurora/internal/hook"
 	"github.com/Diaszano/aurora/internal/launch"
@@ -40,6 +42,7 @@ Templates: run "aurora template" to see presets tailored to Claude Pro, Max, and
 Examples:
   aurora --preset cheap
   aurora --oracle fable --executor claude-sonnet-5-5
+
 The rest goes unchanged to claude. For its help and version, use claude --help and claude --version.
 `
 
@@ -47,7 +50,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "hook":
-			if err := hook.Run(stdin, stdout, time.Now()); err != nil {
+			env, err := envx.Parse[hook.Env]()
+			if err != nil {
+				fmt.Fprintln(stderr, "aurora:", err)
+				return 1
+			}
+			if err := hook.Run(stdin, stdout, env, time.Now()); err != nil {
 				fmt.Fprintln(stderr, "aurora:", err)
 				if errors.Is(err, hook.ErrBlocked) {
 					return 2

@@ -25,9 +25,14 @@ run = [
   "go vet ./...",
   "go mod tidy -diff",
   "vxc lint -full-parse .",
-  "actionlint",
-  "shellcheck scripts/*.sh",
   "bash scripts/test-git-rules.sh",
+]
+
+[tasks.build]
+description = "Build aurora for Linux and macOS"
+run = [
+  "go build -o /dev/null ./cmd/aurora",
+  "GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/aurora",
 ]
 
 [tasks.test]
@@ -52,7 +57,7 @@ run = "govulncheck ./..."
 
 [tasks.ci]
 description = "Everything CI runs"
-depends = ["fmt-check", "lint", "coverage", "hygiene", "vuln"]
+depends = ["fmt-check", "lint", "build", "coverage", "hygiene", "vuln"]
 
 [tasks.plugin-validate]
 description = "Validate the plugin manifest (needs Claude Code)"

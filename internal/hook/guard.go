@@ -9,8 +9,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/Diaszano/gocore/envx"
-
 	"github.com/Diaszano/aurora/internal/team"
 )
 
@@ -28,7 +26,7 @@ func (blockedError) Error() string {
 	return "orchestrator mode is on, so this session does not edit project files. Delegate this change to aurora:executor, or to aurora:designer for interface work. Only .aurora/ and Markdown files in docs/ are yours to edit. Do not make the change through Bash or another tool. The user can turn the mode off with /aurora off."
 }
 
-func guard(in event) error {
+func guard(in event, env Env) error {
 	if in.AgentID != "" {
 		return nil
 	}
@@ -55,10 +53,7 @@ func guard(in event) error {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(in.CWD, path)
 	}
-	projectDir, err := envx.GetOr("CLAUDE_PROJECT_DIR", "")
-	if err != nil {
-		return err
-	}
+	projectDir := env.ProjectDir
 	if projectDir == "" {
 		projectDir = in.CWD
 	}
@@ -71,19 +66,16 @@ func guard(in event) error {
 	if err != nil {
 		return err
 	}
-	if !within(root, file) || exempt(file, root) || exemptClaude(file) {
+	if !within(root, file) || exempt(file, root) || exemptClaude(file, env) {
 		return nil
 	}
 	return ErrBlocked
 }
 
-func exemptClaude(file string) bool {
-	dir, _ := envx.GetOr("CLAUDE_CONFIG_DIR", "")
-	if dir == "" {
-		home, _ := envx.GetOr("HOME", "")
-		if home != "" {
-			dir = filepath.Join(home, ".claude")
-		}
+func exemptClaude(file string, env Env) bool {
+	dir := env.ClaudeConfigDir
+	if dir == "" && env.Home != "" {
+		dir = filepath.Join(env.Home, ".claude")
 	}
 	if dir == "" {
 		return false

@@ -12,11 +12,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Diaszano/gocore/envx"
-
 	"github.com/Diaszano/aurora"
 	"github.com/Diaszano/aurora/internal/team"
 )
+
+// Env holds the environment variables read by aurora hook.
+type Env struct {
+	Team            string `env:"AURORA_TEAM"`
+	UnsetModel      string `env:"AURORA_UNSET_MODEL"`
+	EnvFile         string `env:"CLAUDE_ENV_FILE"`
+	ProjectDir      string `env:"CLAUDE_PROJECT_DIR"`
+	PluginRoot      string `env:"CLAUDE_PLUGIN_ROOT"`
+	ClaudeConfigDir string `env:"CLAUDE_CONFIG_DIR"`
+	Home            string `env:"HOME"`
+}
 
 type toolInput struct {
 	FilePath     string `json:"file_path"`
@@ -43,29 +52,27 @@ const (
 )
 
 // Run reads the hook event from stdin and writes the rules to stdout when the session is in orchestrator mode.
-func Run(stdin io.Reader, stdout io.Writer, now time.Time) error {
+func Run(stdin io.Reader, stdout io.Writer, env Env, now time.Time) error {
 	var in event
 	if err := json.NewDecoder(stdin).Decode(&in); err != nil {
 		return err
 	}
 	switch in.HookEventName {
 	case "SessionStart":
-		return start(in, stdout, now)
+		return start(in, stdout, env, now)
 	case "UserPromptExpansion":
 		return command(in)
 	case "PreToolUse":
-		return guard(in)
+		return guard(in, env)
 	}
 	return nil
 }
 
-func start(in event, stdout io.Writer, now time.Time) error {
-	defer func() { _ = pruneStates(now) }()
-	value, err := envx.GetOr("AURORA_TEAM", "")
-	if err != nil {
-		return err
+func start(in event, stdout io.Writer, env Env, now time.Time) error {
+	if in.Source == "startup" {
+		defer func() { _ = pruneStates(now) }()
 	}
-	pluginRoot, _ := envx.GetOr("CLAUDE_PLUGIN_ROOT", "")
+	value := env.Team
 	if !team.IsFormatted(value) {
 		if in.Source == "clear" {
 			return removeState(in.SessionID)
@@ -80,24 +87,22 @@ func start(in event, stdout io.Writer, now time.Time) error {
 		if !found || !s.On {
 			return nil
 		}
-		return inject(stdout, withVersionWarning(plainOpening, pluginRoot), s.Args)
+		return inject(stdout, withVersionWarning(plainOpening, env.PluginRoot), s.Args)
 	}
 
-	envFile, err := envx.GetOr("CLAUDE_ENV_FILE", "")
-	if err == nil {
-		unsetList := []string{"AURORA_TEAM"}
-		if v, _ := envx.GetOr("AURORA_UNSET_MODEL", ""); v == "1" {
-			unsetList = append(unsetList, "ANTHROPIC_MODEL", "AURORA_UNSET_MODEL")
-		}
-		unsetVars(envFile, unsetList...)
+	unsetList := []string{"AURORA_TEAM"}
+	if env.UnsetModel == "1" {
+		unsetList = append(unsetList, "ANTHROPIC_MODEL", "AURORA_UNSET_MODEL")
 	}
+	unsetVars(env.EnvFile, unsetList...)
+
 	s := state{On: true}
 	opening := fmt.Sprintf(startOpening, value)
 	if in.Source == "compact" {
 		opening = fmt.Sprintf(compactOpening, value)
 		prev, found, err := loadState(in.SessionID)
 		if err != nil {
-			return inject(stdout, withVersionWarning(withWarning(opening, err), pluginRoot), "")
+			return inject(stdout, withVersionWarning(withWarning(opening, err), env.PluginRoot), "")
 		}
 		if found && !prev.On {
 			return nil
@@ -106,7 +111,7 @@ func start(in event, stdout io.Writer, now time.Time) error {
 			s = prev
 		}
 	}
-	opening = withVersionWarning(opening, pluginRoot)
+	opening = withVersionWarning(opening, env.PluginRoot)
 	if err := saveState(in.SessionID, s); err != nil {
 		return inject(stdout, withWarning(opening, err), s.Args)
 	}

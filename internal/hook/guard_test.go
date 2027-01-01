@@ -142,7 +142,10 @@ func TestGuard(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			err := guard(event{SessionID: "s1", CWD: cwd, AgentID: c.agentID, ToolInput: c.input})
+			err := guard(
+				event{SessionID: "s1", CWD: cwd, AgentID: c.agentID, ToolInput: c.input},
+				Env{ProjectDir: project},
+			)
 			if !c.blocked {
 				if err != nil {
 					t.Errorf("error = %v, expected nil", err)
@@ -187,7 +190,6 @@ func TestGuardOutsideGit(t *testing.T) {
 	for _, c := range tests {
 		t.Run(c.name, func(t *testing.T) {
 			isolate(t)
-			t.Setenv("CLAUDE_PROJECT_DIR", proj)
 			if err := saveState("s1", state{On: true}); err != nil {
 				t.Fatal(err)
 			}
@@ -197,6 +199,7 @@ func TestGuardOutsideGit(t *testing.T) {
 					CWD:       proj,
 					ToolInput: toolInput{FilePath: filepath.Join(proj, c.file)},
 				},
+				Env{ProjectDir: proj},
 			)
 			if c.blocked != errors.Is(err, ErrBlocked) || (!c.blocked && err != nil) {
 				t.Errorf("error = %v, blocked expected %v", err, c.blocked)
@@ -244,7 +247,6 @@ func TestGuardErrors(t *testing.T) {
 	for _, c := range tests {
 		t.Run(c.name, func(t *testing.T) {
 			isolate(t)
-			t.Setenv("CLAUDE_PROJECT_DIR", root)
 			if err := saveState("s1", state{On: true}); err != nil {
 				t.Fatal(err)
 			}
@@ -257,7 +259,10 @@ func TestGuardErrors(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			err := guard(event{SessionID: c.session, CWD: root, ToolInput: c.input})
+			err := guard(
+				event{SessionID: c.session, CWD: root, ToolInput: c.input},
+				Env{ProjectDir: root},
+			)
 			if err == nil || errors.Is(err, ErrBlocked) {
 				t.Errorf("error = %v, expected an error other than ErrBlocked", err)
 			}
@@ -271,8 +276,10 @@ func TestGuardToolName(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := newRepo(t)
-	t.Setenv("CLAUDE_PROJECT_DIR", root)
-	if err := guard(event{SessionID: "s1", CWD: root, ToolName: "Read"}); err != nil {
+	if err := guard(
+		event{SessionID: "s1", CWD: root, ToolName: "Read"},
+		Env{ProjectDir: root},
+	); err != nil {
 		t.Errorf("non-edit tool returned error: %v", err)
 	}
 }
@@ -288,57 +295,50 @@ func TestGuardClaudeDirExempt(t *testing.T) {
 	}
 	customDir := filepath.Join(t.TempDir(), "custom-claude")
 	tests := []struct {
-		name      string
-		file      string
-		home      string
-		configDir string
-		proj      string
-		blocked   bool
+		name    string
+		file    string
+		env     Env
+		blocked bool
 	}{
 		{
 			name: "default claude plan",
 			file: filepath.Join(home, ".claude", "plans", "p.md"),
-			home: home,
-			proj: home,
+			env:  Env{ProjectDir: home, Home: home},
 		},
 		{
 			name: "default claude project memory",
 			file: filepath.Join(home, ".claude", "projects", "x", "MEMORY.md"),
-			home: home,
-			proj: home,
+			env:  Env{ProjectDir: home, Home: home},
 		},
 		{
 			name:    "default claude settings blocked",
 			file:    filepath.Join(home, ".claude", "settings.json"),
-			home:    home,
-			proj:    home,
+			env:     Env{ProjectDir: home, Home: home},
 			blocked: true,
 		},
 		{
 			name:    "dotfiles file blocked",
 			file:    filepath.Join(home, ".bashrc"),
-			home:    home,
-			proj:    home,
+			env:     Env{ProjectDir: home, Home: home},
 			blocked: true,
 		},
 		{
-			name:      "custom claude config dir",
-			file:      filepath.Join(customDir, "plans", "p.md"),
-			configDir: customDir,
-			proj:      customDir,
+			name: "custom claude config dir",
+			file: filepath.Join(customDir, "plans", "p.md"),
+			env:  Env{ProjectDir: customDir, ClaudeConfigDir: customDir},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("HOME", tt.home)
-			t.Setenv("CLAUDE_CONFIG_DIR", tt.configDir)
-			t.Setenv("CLAUDE_PROJECT_DIR", tt.proj)
-			err := guard(event{
-				SessionID: "s1",
-				CWD:       tt.proj,
-				ToolName:  "Write",
-				ToolInput: toolInput{FilePath: tt.file},
-			})
+			err := guard(
+				event{
+					SessionID: "s1",
+					CWD:       tt.env.ProjectDir,
+					ToolName:  "Write",
+					ToolInput: toolInput{FilePath: tt.file},
+				},
+				tt.env,
+			)
 			if tt.blocked != errors.Is(err, ErrBlocked) || (!tt.blocked && err != nil) {
 				t.Errorf("error = %v, blocked expected %v", err, tt.blocked)
 			}

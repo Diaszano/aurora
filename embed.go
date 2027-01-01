@@ -4,6 +4,7 @@ package aurora
 import (
 	"embed"
 	"encoding/json"
+	"sync"
 )
 
 // Skill is the plugin's SKILL.md, with the rules the hook injects into the session.
@@ -24,8 +25,9 @@ var Templates embed.FS
 //go:embed plugin/.claude-plugin/plugin.json
 var manifest []byte
 
-// Version returns the plugin version, written to plugin.json at release.
-func Version() string {
+var cachedVersion = sync.OnceValue(parseVersion)
+
+func parseVersion() string {
 	var m struct {
 		Version string `json:"version"`
 	}
@@ -33,4 +35,9 @@ func Version() string {
 		panic(err)
 	}
 	return m.Version
+}
+
+// Version returns the plugin version, written to plugin.json at release.
+func Version() string {
+	return cachedVersion()
 }

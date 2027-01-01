@@ -102,7 +102,7 @@ func TestRunExecsClaude(t *testing.T) {
 	}
 
 	cmd := exec.Command(os.Args[0], "-test.run=^TestRunExecsClaude$")
-	cmd.Env = MergeEnv(os.Environ(), []string{"AURORA_TEST_EXEC=1", "PATH=" + dir})
+	cmd.Env = mergeEnv(os.Environ(), []string{"AURORA_TEST_EXEC=1", "PATH=" + dir})
 	out, err := cmd.Output()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 7 {
@@ -139,7 +139,7 @@ func TestRunConfigJSONCAndConflict(t *testing.T) {
 	}
 	dir := fakeClaude(t, "#!/bin/sh\nprintf '%s\\n' \"$AURORA_TEAM\"\nexit 7\n")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestRunConfigJSONCAndConflict$")
-	cmd.Env = MergeEnv(os.Environ(), []string{"AURORA_TEST_JSONC=1", "PATH=" + dir})
+	cmd.Env = mergeEnv(os.Environ(), []string{"AURORA_TEST_JSONC=1", "PATH=" + dir})
 	out, err := cmd.Output()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 7 {
@@ -408,8 +408,12 @@ func TestLookPath(t *testing.T) {
 }
 
 func TestMergeEnv(t *testing.T) {
-	got := MergeEnv([]string{"PATH=/bin", "AURORA_TEAM=x"}, []string{"AURORA_TEAM=y"})
-	if want := []string{"PATH=/bin", "AURORA_TEAM=y"}; !slices.Equal(got, want) {
-		t.Errorf("MergeEnv = %q, expected %q", got, want)
+	got := mergeEnv(
+		[]string{"PATH=/bin", "AURORA_TEAM=x", "AURORA_TEAM_EXTRA=keep"},
+		[]string{"AURORA_TEAM=y"},
+	)
+	want := []string{"PATH=/bin", "AURORA_TEAM_EXTRA=keep", "AURORA_TEAM=y"}
+	if !slices.Equal(got, want) {
+		t.Errorf("mergeEnv = %q, expected %q", got, want)
 	}
 }
