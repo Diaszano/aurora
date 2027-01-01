@@ -54,7 +54,7 @@ Capturados no Claude Code 2.1.352, com uma cópia temporária do plugin:
 
 ---
 
-### Tarefa 1: estado da sessão e `/orq`
+### Task 1: estado da sessão e `/orq`
 
 **Files:**
 - Create: `internal/hook/state.go`, `internal/hook/state_test.go`
@@ -146,7 +146,7 @@ git commit -m "feat: keep the orchestrator mode of each session in a state file"
 
 ---
 
-### Tarefa 2: bloqueio de edição
+### Task 2: bloqueio de edição
 
 **Files:**
 - Create: `internal/hook/guard.go`, `internal/hook/guard_test.go`
@@ -224,7 +224,7 @@ git commit -m "feat: block project edits by the orchestrator"
 
 ---
 
-### Tarefa 3: regras e documentação
+### Task 3: regras e documentação
 
 **Files:**
 - Modify: `plugin/skills/orq/SKILL.md`, `README.md`, `README.pt-BR.md`, `docs/superpowers/specs/2026-12-30-orq-team-design.md`
@@ -263,7 +263,7 @@ git commit -m "docs: describe the edit guard"
 
 ---
 
-### Tarefa 4: teste com o Claude real
+### Task 4: teste com o Claude real
 
 Feita pelo orquestrador, com o binário da branch e o plugin da worktree, em um projeto temporário. Não muda a instalação do usuário. O cache é o real, porque trocar `HOME` tiraria o login; os estados criados são apagados no fim, pelos IDs das sessões do teste.
 
