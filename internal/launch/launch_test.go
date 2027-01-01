@@ -276,6 +276,13 @@ func TestParseErrors(t *testing.T) {
 		{"empty preset", []string{"--preset="}, "--preset"},
 		{"agents as separate argument", []string{"--agents", "{}"}, "--agents"},
 		{"agents with =", []string{"--agents={}"}, "--agents"},
+		{"preset before another flag", []string{"--preset", "--oracle", "fable"}, "--preset"},
+		{
+			"orchestrator flag with --model",
+			[]string{"--orchestrator", "sonnet", "--model", "haiku"},
+			"--model",
+		},
+		{"positional orchestrator with --model", []string{"opus", "--model=haiku"}, "--model"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -284,6 +291,35 @@ func TestParseErrors(t *testing.T) {
 				t.Errorf("parse(%q) err = %v, expected to contain %q", tt.in, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestLookPath(t *testing.T) {
+	t.Setenv("PATH", "")
+	execDir := fakeClaude(t, "#!/bin/sh\nexit 0\n")
+	got, err := lookPath("claude", execDir)
+	if err != nil || got != filepath.Join(execDir, "claude") {
+		t.Errorf("lookPath(execDir) = %q, %v", got, err)
+	}
+
+	noExecDir := t.TempDir()
+	noExec := filepath.Join(noExecDir, "claude")
+	if err := os.WriteFile(noExec, []byte("#!/bin/sh\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lookPath("claude", noExecDir); err == nil ||
+		!strings.Contains(err.Error(), "not executable") {
+		t.Errorf("lookPath(noExecDir) err = %v, expected not executable", err)
+	}
+
+	if _, err := lookPath("claude", t.TempDir()); err == nil ||
+		!strings.Contains(err.Error(), "claude command not found in PATH") {
+		t.Errorf("lookPath(empty) err = %v", err)
+	}
+
+	t.Chdir(execDir)
+	if _, err := lookPath("claude", "."); !errors.Is(err, exec.ErrDot) {
+		t.Errorf("lookPath(.) err = %v, expected exec.ErrDot", err)
 	}
 }
 

@@ -173,9 +173,13 @@ func TestLoad(t *testing.T) {
 func TestLoadErrors(t *testing.T) {
 	cases := []string{
 		``,
+		`null`,
+		`[]`,
 		`{`,
 		`{} junk`,
 		`{"presetz":"x"}`,
+		`{"presets":{"":{"oracle":{"model":"opus"}}}}`,
+		`{"presets":{"x":null}}`,
 		`{"presets":{"x":{"reviewer":{"model":"opus"}}}}`,
 		`{"presets":{"x":{"oracle":{"name":"opus"}}}}`,
 		`{"presets":{"x":{"oracle":{"model":"gpt"}}}}`,
@@ -190,6 +194,9 @@ func TestLoadErrors(t *testing.T) {
 		} else if !strings.Contains(err.Error(), path) {
 			t.Errorf("Load(%q) without the path in the error: %v", content, err)
 		}
+	}
+	if _, err := Load(writeConfig(t, `{"presets":{"x":{}}}`)); err != nil {
+		t.Errorf("empty preset object failed to load: %v", err)
 	}
 }
 

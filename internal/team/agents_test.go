@@ -104,6 +104,56 @@ func TestParseAgent(t *testing.T) {
 			t.Errorf("%s: err %v, expected to contain %q", c.name, err, c.want)
 		}
 	}
+
+	front, body, err := parseAgent(
+		"---\r\nname: x\r\ndescription: \"Finds: code\"\r\nnote: 'it''s fine'\r\n---\r\nbody\r\n",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if front["description"] != "Finds: code" {
+		t.Errorf("description = %q", front["description"])
+	}
+	if front["note"] != "it's fine" {
+		t.Errorf("note = %q", front["note"])
+	}
+	if body != "body" {
+		t.Errorf("body = %q", body)
+	}
+}
+
+func TestBuildAgent(t *testing.T) {
+	a, err := buildAgent(
+		"explorer",
+		map[string]string{
+			"description":     "Finds: code",
+			"disallowedTools": "Edit, Write, , ",
+		},
+		"Prompt body",
+		Choice{Model: "haiku"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(a.DisallowedTools, []string{"Edit", "Write"}) {
+		t.Errorf("DisallowedTools = %q", a.DisallowedTools)
+	}
+	if _, err := buildAgent(
+		"explorer",
+		map[string]string{},
+		"body",
+		Choice{Model: "haiku"},
+	); err == nil {
+		t.Error("expected error for empty description")
+	}
+	if _, err := buildAgent(
+		"explorer",
+		map[string]string{"description": "d"},
+		"",
+		Choice{Model: "haiku"},
+	); err == nil {
+		t.Error("expected error for empty body")
+	}
 }
 
 func anyToStrings(xs []any) []string {

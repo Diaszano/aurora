@@ -5,11 +5,18 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 
 	"github.com/Diaszano/gocore/envx"
 
 	"github.com/Diaszano/aurora/internal/team"
+)
+
+const (
+	maxSymlinks     = 40
+	caseInsensitive = runtime.GOOS == "darwin"
 )
 
 // ErrBlocked is returned by Run when the edit guard blocks an edit.
@@ -64,15 +71,50 @@ func guard(in event) error {
 	return ErrBlocked
 }
 
+func pathEqual(a, b string, fold bool) bool {
+	if fold {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+func splitPath(p string) []string {
+	cleaned := filepath.Clean(p)
+	trimmed := strings.TrimLeft(cleaned, string(filepath.Separator))
+	if trimmed == "" || trimmed == "." {
+		return nil
+	}
+	return strings.Split(trimmed, string(filepath.Separator))
+}
+
+func relWithin(base, target string, fold bool) (string, bool) {
+	baseParts := splitPath(base)
+	targetParts := splitPath(target)
+	if len(targetParts) < len(baseParts) {
+		return "", false
+	}
+	for i, part := range baseParts {
+		if !pathEqual(part, targetParts[i], fold) {
+			return "", false
+		}
+	}
+	return filepath.Join(targetParts[len(baseParts):]...), true
+}
+
 func exempt(file, root string) bool {
+	return exemptCase(file, root, caseInsensitive)
+}
+
+func exemptCase(file, root string, fold bool) bool {
 	for _, base := range []string{team.Root(filepath.Dir(file)), root} {
-		rel, err := filepath.Rel(base, file)
-		if err != nil {
+		rel, ok := relWithin(base, file, fold)
+		if !ok {
 			continue
 		}
 		top, _, nested := strings.Cut(rel, string(filepath.Separator))
 		if nested &&
-			(top == ".aurora" || (top == "docs" && strings.EqualFold(filepath.Ext(file), ".md"))) {
+			(pathEqual(top, ".aurora", fold) ||
+				(pathEqual(top, "docs", fold) && strings.EqualFold(filepath.Ext(file), ".md"))) {
 			return true
 		}
 	}
@@ -80,11 +122,22 @@ func exempt(file, root string) bool {
 }
 
 func within(root, path string) bool {
-	rel, err := filepath.Rel(root, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	return withinCase(root, path, caseInsensitive)
+}
+
+func withinCase(root, path string, fold bool) bool {
+	_, ok := relWithin(root, path, fold)
+	return ok
 }
 
 func resolve(path string) (string, error) {
+	return resolveDepth(path, 0)
+}
+
+func resolveDepth(path string, depth int) (string, error) {
+	if depth > maxSymlinks {
+		return "", syscall.ELOOP
+	}
 	path, err := filepath.Abs(path)
 	if err != nil {
 		return "", err
@@ -102,7 +155,7 @@ func resolve(path string) (string, error) {
 			if !filepath.IsAbs(target) {
 				target = filepath.Join(filepath.Dir(existing), target)
 			}
-			return resolve(filepath.Join(target, rest))
+			return resolveDepth(filepath.Join(target, rest), depth+1)
 		}
 		parent := filepath.Dir(existing)
 		if parent == existing {

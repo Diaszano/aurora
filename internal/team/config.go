@@ -91,8 +91,12 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return Config{}, fmt.Errorf("%s: invalid JSON: expected an object", path)
+	}
 	var cfg Config
-	dec := json.NewDecoder(bytes.NewReader(data))
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&cfg); err != nil {
 		return Config{}, fmt.Errorf("%s: invalid JSON: %w", path, err)
@@ -101,6 +105,12 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("%s: content after the JSON object", path)
 	}
 	for name, p := range cfg.Presets {
+		if name == "" {
+			return Config{}, fmt.Errorf("%s: preset name cannot be empty", path)
+		}
+		if p == nil {
+			return Config{}, fmt.Errorf("%s: presets.%s: expected an object", path, name)
+		}
 		for role, choice := range p {
 			if err := checkChoice(role, choice); err != nil {
 				return Config{}, fmt.Errorf("%s: presets.%s.%s: %w", path, name, role, err)

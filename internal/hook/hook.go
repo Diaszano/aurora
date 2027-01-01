@@ -3,8 +3,10 @@ package hook
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"time"
@@ -62,6 +64,9 @@ func start(in event, stdout io.Writer, now time.Time) error {
 		return err
 	}
 	if !team.IsFormatted(value) {
+		if in.Source == "clear" {
+			return removeState(in.SessionID)
+		}
 		if in.Source != "compact" {
 			return nil
 		}
@@ -75,7 +80,10 @@ func start(in event, stdout io.Writer, now time.Time) error {
 		return inject(stdout, plainOpening, s.Args)
 	}
 
-	unsetTeam()
+	envFile, err := envx.GetOr("CLAUDE_ENV_FILE", "")
+	if err == nil {
+		unsetVars(envFile, "AURORA_TEAM")
+	}
 	s := state{On: true}
 	opening := fmt.Sprintf(startOpening, value)
 	if in.Source == "compact" {
@@ -126,16 +134,38 @@ func allAliases(args []string) bool {
 	return true
 }
 
-func unsetTeam() {
-	path, err := envx.GetOr("CLAUDE_ENV_FILE", "")
-	if err != nil || path == "" {
+func unsetVars(path string, names ...string) {
+	if path == "" || len(names) == 0 {
 		return
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	existing := map[string]bool{}
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		existing[strings.TrimSpace(line)] = true
+	}
+	var buf strings.Builder
+	for _, name := range names {
+		line := "unset " + name
+		if !existing[line] {
+			buf.WriteString(line)
+			buf.WriteByte('\n')
+		}
+	}
+	if buf.Len() == 0 {
+		return
+	}
+	prefix := ""
+	if len(raw) > 0 && raw[len(raw)-1] != '\n' {
+		prefix = "\n"
 	}
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
 	if err != nil {
 		return
 	}
-	_, _ = f.WriteString("unset AURORA_TEAM\n")
+	_, _ = f.WriteString(prefix + buf.String())
 	_ = f.Close()
 }
 

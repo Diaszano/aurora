@@ -2,6 +2,7 @@ package hook
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -95,5 +96,119 @@ func TestPruneStatesWithoutDir(t *testing.T) {
 	isolate(t)
 	if err := pruneStates(time.Now()); err != nil {
 		t.Errorf("pruneStates without a sessions folder: %v", err)
+	}
+}
+
+func TestStateAtomicConcurrent(t *testing.T) {
+	isolate(t)
+	if err := saveState("s1", state{On: true, Args: "haiku"}); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	errCh := make(chan error, 100)
+	go func() {
+		defer close(done)
+		for range 50 {
+			if err := saveState("s1", state{On: true, Args: "haiku opus"}); err != nil {
+				errCh <- err
+				return
+			}
+		}
+	}()
+	for {
+		select {
+		case <-done:
+			close(errCh)
+			for err := range errCh {
+				t.Errorf("concurrent error: %v", err)
+			}
+			dir, err := sessionsDir()
+			if err != nil {
+				t.Fatal(err)
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range entries {
+				if e.Name() != "s1.json" {
+					t.Errorf("unexpected leftover file: %s", e.Name())
+				}
+			}
+			return
+		default:
+			if _, _, err := loadState("s1"); err != nil {
+				errCh <- err
+				<-done
+				close(errCh)
+				for e := range errCh {
+					t.Errorf("concurrent error: %v", e)
+				}
+				return
+			}
+		}
+	}
+}
+
+func TestPruneStatesIgnoresOtherEntries(t *testing.T) {
+	isolate(t)
+	dir, err := sessionsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "subdir"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	notes := filepath.Join(dir, "notes.txt")
+	if err := os.WriteFile(notes, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	oldTime := now.Add(-31 * 24 * time.Hour)
+	if err := os.Chtimes(filepath.Join(dir, "subdir"), oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(notes, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveState("old", state{On: true}); err != nil {
+		t.Fatal(err)
+	}
+	oldPath, err := statePath("old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(oldPath, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+	if err := pruneStates(now); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, _ := loadState("old"); found {
+		t.Error("expired state file was not pruned")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "subdir")); err != nil {
+		t.Errorf("subdir should remain: %v", err)
+	}
+	if _, err := os.Stat(notes); err != nil {
+		t.Errorf("notes.txt should remain: %v", err)
+	}
+}
+
+func TestRemoveState(t *testing.T) {
+	isolate(t)
+	if err := saveState("s1", state{On: true, Args: "haiku"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeState("s1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := loadState("s1"); err != nil || found {
+		t.Errorf("after removeState: found = %v, err = %v", found, err)
+	}
+	for _, id := range []string{"missing", "", "../bad"} {
+		if err := removeState(id); err != nil {
+			t.Errorf("removeState(%q) = %v, expected nil", id, err)
+		}
 	}
 }
