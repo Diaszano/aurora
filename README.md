@@ -1,5 +1,9 @@
 # aurora
 
+[![CI](https://github.com/Diaszano/aurora/actions/workflows/ci.yml/badge.svg)](https://github.com/Diaszano/aurora/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Diaszano/aurora)](https://github.com/Diaszano/aurora/releases)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-blue)](LICENSE)
+
 [Português do Brasil](README.pt-BR.md)
 
 Orchestrator mode for Claude Code: one model plans and delegates to a team of specialists.
@@ -15,7 +19,7 @@ aurora --version                                       # shows the version
 aurora template [pro|max|ultra]                        # prints a plan config template (JSONC)
 ```
 
-Models: `fable`, `opus`, `sonnet` and `haiku`. All options and both shortcuts also accept a full ID, such as `claude-opus-5-6`.
+Models: `fable`, `opus`, `sonnet` and `haiku`. CLI options, shortcuts and config files also accept a full ID, such as `claude-opus-5-6`.
 
 Inside a session:
 
@@ -24,7 +28,7 @@ Inside a session:
 /aurora off            turns it off
 ```
 
-The orchestrator in use is the session's model; to switch it mid-session, use `/model`.
+`/aurora` accepts only the four short aliases (`fable`, `opus`, `sonnet`, `haiku`) or `off`; full `claude-*` IDs are supported only via CLI options, shortcuts and config files. The orchestrator in use is the session's model; to switch it mid-session, use `/model`.
 
 ## The team
 
@@ -88,44 +92,61 @@ The source files live in `templates/pro.jsonc`, `templates/max.jsonc` and `templ
 
 ## Installation
 
+Supported on **macOS and Linux**. Both the `aurora` binary (in `PATH`) and the Claude Code plugin are required, at matching versions.
+
+### 1. Binary
+
+Choose one method:
+
+- **Homebrew**:
+
+  ```bash
+  brew install --cask diaszano/tap/aurora
+  ```
+
+- **mise**:
+
+  ```bash
+  mise use -g github:Diaszano/aurora
+  ```
+
+- **From source**:
+
+  ```bash
+  git clone https://github.com/Diaszano/aurora.git
+  cd aurora
+  go build -o ~/.local/bin/aurora ./cmd/aurora
+  ```
+
+### 2. Claude Code plugin
+
+From GitHub:
+
 ```bash
-git clone git@github.com:Diaszano/aurora.git
-cd aurora
-claude plugin marketplace add "$PWD"
+claude plugin marketplace add Diaszano/aurora
 claude plugin install aurora@aurora
-go build -o ~/.local/bin/aurora ./cmd/aurora
 ```
 
-The plugin brings the skill, the agents and the hook. The `aurora` command in the terminal is the Go binary from the last step, because plugins do not create shell commands. It only works on macOS and Linux.
+When developing from a local clone, pass `"$PWD"` instead: `claude plugin marketplace add "$PWD"`.
 
-The plugin and the binary must be the same version, and `aurora` must be in the `PATH`. Without it, the mode does not turn on.
+The plugin brings the skill, the agents and the hook. The `aurora` command in the terminal is the Go binary from step 1, because plugins do not create shell commands. Without `aurora` in `PATH`, the mode does not turn on.
 
-## Coming from orq
+### Updating
 
-The project was called `orq` until 0.5.0. No old name works.
+Update the binary and the plugin together, then open a new session:
 
-Close the open Claude Code sessions first. Without the old binary, they lose the edit guard without any message. Then run these commands:
+- Binary: `brew upgrade --cask aurora`, `mise upgrade github:Diaszano/aurora`, or `git pull && go build -o ~/.local/bin/aurora ./cmd/aurora`.
+- Plugin: `claude plugin marketplace update aurora && claude plugin update aurora@aurora` (when installed from a local clone, `git pull` updates the plugin files in place).
 
-```bash
-claude plugin uninstall orq@orq
-claude plugin marketplace remove orq
-rm -f ~/.local/bin/orq
-```
-
-Then:
-
-1. If you have a global config, move it before opening `aurora` for the first time: `mv ~/.config/orq ~/.config/aurora`. With `XDG_CONFIG_HOME` set, the folders are inside it. Without this, `aurora` opens with the `default` team and does not warn you.
-2. In each project with a config, rename `.orq/` to `.aurora/`.
-3. Follow the installation above, in a new clone. The old `orq` clone can then be deleted.
-4. Open a new session.
+Upgrading from `orq` (≤ 0.5.0)? See [docs/migration-from-orq.md](docs/migration-from-orq.md).
 
 ## How it works
 
 1. The `aurora` command (`cmd/aurora`) reads the options and the config, builds the team and opens `claude` with `--agents` (one agent per role, with the team's model and effort) and with `AURORA_TEAM` in the environment, a `role=model` list. The other arguments go through unchanged. The orchestrator's model goes in `--model` when it came from an option or the shortcut, and in `ANTHROPIC_MODEL` when it came from a preset or the config, so that a user's `--model` still wins. An `ANTHROPIC_MODEL` already exported in the shell loses to the preset's. `aurora` is replaced by `claude` (exec), which keeps the terminal, the signals and the exit code.
 2. The hook calls `aurora hook`, which reads the state of the session and injects the rules from the `SKILL.md` embedded in the binary. A normal `claude`, without `/aurora` or `AURORA_TEAM`, gets no rules and no block. The state of each session is a file in `<user cache dir>/aurora/sessions/<session id>.json`: `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux. Files older than 30 days are removed when a session starts. After editing `SKILL.md`, run `go build` again.
-   - `SessionStart`: with `AURORA_TEAM`, turns the mode on, also when resuming a session that had `/aurora off`. It also hides `AURORA_TEAM` from the session's Bash, so a `claude` opened from inside does not inherit the mode. After compaction, it injects the rules again with the last `/aurora` choice, also in a plain `claude` where `/aurora` was used.
+   - `SessionStart`: with `AURORA_TEAM`, turns the mode on, also when resuming a session that had `/aurora off`. It hides `AURORA_TEAM` from the session's Bash, so a `claude` opened from inside does not inherit the mode, and unsets `ANTHROPIC_MODEL` (and `AURORA_UNSET_MODEL`) when `aurora` injected it from a preset or config (`AURORA_UNSET_MODEL=1`). In a plain `claude` session, `/clear` removes the saved state. After compaction, it injects the rules again with the last `/aurora` choice, also in a plain `claude` where `/aurora` was used. When binary and plugin versions differ, it injects a warning.
    - `/aurora` and `/aurora off`: the hook records the choice. Invalid arguments change nothing.
-   - `PreToolUse`: blocks `Edit`, `Write` and `NotebookEdit` by the main session inside the project. These stay free: subagents, `.aurora/`, Markdown in `docs/` (both at the root of the git repository or worktree that holds the file, or of the project outside git), and everything outside the project. If the hook fails, the edit goes through and the error is shown.
+   - `PreToolUse`: blocks `Edit`, `Write` and `NotebookEdit` by the main session inside the project. These stay free: subagents, `.aurora/`, Markdown in `docs/` (both at the root of the git repository or worktree that holds the file, or of the project outside git), `projects/` and `plans/` inside `CLAUDE_CONFIG_DIR` (or `~/.claude`), and everything outside the project. If the hook fails, the edit goes through and the error is shown.
 3. The orchestrator delegates to `aurora:explorer`, `aurora:oracle`, `aurora:designer` and `aurora:executor`, each with the team's model.
 
 ## Limits
@@ -147,4 +168,8 @@ mise run ci                  # everything CI runs; spends no tokens
 mise run plugin-validate     # needs Claude Code
 ```
 
-The release writes the version to `plugin/.claude-plugin/plugin.json`. Claude Code reads the plugin directly from the clone folder, so there is no `plugin update` to run. To update both together: `git pull && go build -o ~/.local/bin/aurora ./cmd/aurora`, and open a new session.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and coding standards, and [docs/README.md](docs/README.md) for the documentation index and architecture overview.
+
+## License
+
+Licensed under [MITNC-1.1 (MIT + No Capture License v1.1)](LICENSE) ([the-shop/mitnc](https://github.com/the-shop/mitnc)). This is a source-available license: `NC` stands for *No Capture* (not Non-Commercial), so personal and ordinary commercial use are permitted for non-Excluded Parties.

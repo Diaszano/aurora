@@ -66,15 +66,6 @@ func GlobalConfigDir(xdg, home string) string {
 	return filepath.Join(home, ".config", "aurora")
 }
 
-// GlobalConfig returns the user's config: under xdg if it is absolute, or under home/.config; empty without either.
-func GlobalConfig(xdg, home string) string {
-	dir := GlobalConfigDir(xdg, home)
-	if dir == "" {
-		return ""
-	}
-	return filepath.Join(dir, "config.json")
-}
-
 // Root returns the root of the git repository that contains dir, or dir outside a repository.
 func Root(dir string) string {
 	dir = filepath.Clean(dir)
@@ -93,11 +84,6 @@ func Root(dir string) string {
 // ProjectConfigDir returns .aurora at the root of the git repository that contains dir, or in dir outside a repository.
 func ProjectConfigDir(dir string) string {
 	return filepath.Join(Root(dir), ".aurora")
-}
-
-// ProjectConfig returns .aurora/config.json at the root of the git repository that contains dir, or in dir outside a repository.
-func ProjectConfig(dir string) string {
-	return filepath.Join(ProjectConfigDir(dir), "config.json")
 }
 
 // ConfigFile returns config.jsonc or config.json inside dir, empty if neither exists, or an error if both exist.
