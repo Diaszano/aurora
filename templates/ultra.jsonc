@@ -1,0 +1,39 @@
+// Aurora configuration template for Claude Ultra ($200/month).
+//
+// Plan profile (Anthropic, December 2026):
+// - Limits: 10x Pro weekly limit, with NO 5-hour session limit for verified accounts.
+// - Separate weekly cap for fable: up to 50% of the 10x weekly limit.
+// - Includes $200/month in API credits and all models: fable, opus, sonnet, haiku.
+//
+// Save to ~/.config/aurora/config.jsonc (global) or .aurora/config.jsonc (project).
+{
+  "preset": "ultra",
+  "presets": {
+    // High-quality default taking advantage of 10x weekly capacity and no 5-hour cap.
+    "ultra": {
+      "orchestrator": { "model": "opus" },
+      "explorer": { "model": "haiku", "effort": "medium" },
+      "oracle": { "model": "opus", "effort": "xhigh" },
+      "designer": { "model": "opus", "effort": "medium" },
+      "executor": { "model": "opus", "effort": "medium" },
+    },
+
+    // Maximum reasoning for long-horizon tasks; watch the separate weekly fable cap.
+    "ultra-fable": {
+      "orchestrator": { "model": "fable" },
+      "explorer": { "model": "sonnet", "effort": "low" },
+      "oracle": { "model": "fable", "effort": "high" },
+      "designer": { "model": "opus", "effort": "high" },
+      "executor": { "model": "opus", "effort": "medium" },
+    },
+
+    // Faster turnaround for rapid iteration and mechanical tasks.
+    "ultra-fast": {
+      "orchestrator": { "model": "opus" },
+      "explorer": { "model": "haiku", "effort": "low" },
+      "oracle": { "model": "opus", "effort": "high" },
+      "designer": { "model": "sonnet", "effort": "medium" },
+      "executor": { "model": "sonnet", "effort": "medium" },
+    },
+  },
+}

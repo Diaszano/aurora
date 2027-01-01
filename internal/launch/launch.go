@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 
 	"github.com/Diaszano/aurora/internal/team"
 )
@@ -92,7 +91,7 @@ func parse(args []string) (launch, error) {
 	return l, nil
 }
 
-func (l launch) command(p team.Preset) ([]string, []string, error) {
+func (l launch) command(p team.Preset, hasAnthropicModel bool) ([]string, []string, error) {
 	agents, err := team.AgentsJSON(p)
 	if err != nil {
 		return nil, nil, err
@@ -104,6 +103,9 @@ func (l launch) command(p team.Preset) ([]string, []string, error) {
 		args = append(args, "--model", model)
 	} else {
 		env = append(env, "ANTHROPIC_MODEL="+model)
+		if !hasAnthropicModel {
+			env = append(env, "AURORA_UNSET_MODEL=1")
+		}
 	}
 	return append(args, l.args...), env, nil
 }
@@ -183,13 +185,21 @@ func Run(cliArgs, environ []string) error {
 	if err != nil {
 		return err
 	}
-	global, err := team.Load(
-		team.GlobalConfig(envValue(environ, "XDG_CONFIG_HOME"), envValue(environ, "HOME")),
+	globalPath, err := team.ConfigFile(
+		team.GlobalConfigDir(envValue(environ, "XDG_CONFIG_HOME"), envValue(environ, "HOME")),
 	)
 	if err != nil {
 		return err
 	}
-	project, err := team.Load(team.ProjectConfig(dir))
+	global, err := team.Load(globalPath)
+	if err != nil {
+		return err
+	}
+	projectPath, err := team.ConfigFile(team.ProjectConfigDir(dir))
+	if err != nil {
+		return err
+	}
+	project, err := team.Load(projectPath)
 	if err != nil {
 		return err
 	}
@@ -201,9 +211,9 @@ func Run(cliArgs, environ []string) error {
 	if err != nil {
 		return err
 	}
-	args, env, err := l.command(p)
+	args, env, err := l.command(p, envValue(environ, "ANTHROPIC_MODEL") != "")
 	if err != nil {
 		return err
 	}
-	return syscall.Exec(claude, append([]string{"claude"}, args...), MergeEnv(environ, env))
+	return execClaude(claude, append([]string{"claude"}, args...), MergeEnv(environ, env))
 }

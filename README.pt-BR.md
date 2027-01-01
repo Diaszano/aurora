@@ -12,6 +12,7 @@ aurora fable haiku --resume <id>                       # atalho: orquestrador e 
 aurora --executor haiku -c                             # o resto vai intacto para o claude
 aurora --help                                          # mostra a ajuda
 aurora --version                                       # mostra a versão
+aurora template [pro|max|ultra]                        # imprime um template de config (JSONC)
 ```
 
 Modelos: `fable`, `opus`, `sonnet` e `haiku`. Todas as opções e os dois atalhos também aceitam o ID completo, como `claude-opus-5-6`.
@@ -39,29 +40,49 @@ Explorer e oracle não podem editar arquivos (`Edit`, `Write` e `NotebookEdit` f
 
 ## Configuração
 
-JSON, lido com a biblioteca padrão:
+JSON ou JSONC (aceita comentários `//`, `/* ... */` e vírgulas finais), lido com a biblioteca padrão:
 
-- Global: `$XDG_CONFIG_HOME/aurora/config.json`, ou `~/.config/aurora/config.json`.
-- Projeto: `.aurora/config.json` na raiz do repositório git, ou no diretório atual fora de um repositório.
+- Global: `$XDG_CONFIG_HOME/aurora/config.jsonc` (ou `.json`), ou `~/.config/aurora/config.jsonc` (ou `.json`).
+- Projeto: `.aurora/config.jsonc` (ou `.json`) na raiz do repositório git, ou no diretório atual fora de um repositório.
+- Se `config.json` e `config.jsonc` existirem juntos na mesma pasta, o `aurora` para com erro mostrando os dois caminhos.
 
-```json
+```jsonc
 {
+  // Preset usado quando nenhuma flag --preset é passada.
   "preset": "default",
   "presets": {
     "default": {
       "oracle": { "model": "claude-opus-5-5", "effort": "high" },
-      "explorer": { "model": "haiku" }
-    }
-  }
+      "explorer": { "model": "haiku" },
+    },
+  },
 }
 ```
 
 Precedência, da maior para a menor: opções, projeto, global, embutido. A mescla é campo a campo. Um preset criado pelo usuário completa o que falta com o `default` embutido. Trocar só o `model` descarta o `effort` herdado, porque o esforço aceito depende do modelo.
 
 - `model`: `fable`, `opus`, `sonnet`, `haiku` ou um ID que comece com `claude-`.
-- `effort`: `low`, `medium`, `high`, `xhigh` ou `max`. O orquestrador não aceita `effort`: use `/effort` na sessão.
+- `effort`: `low`, `medium`, `high`, `xhigh`, `max` ou `none` (limpa o esforço herdado mantendo o mesmo modelo). O orquestrador não aceita `effort`: use `/effort` na sessão.
 - Chave desconhecida, papel, preset, modelo ou esforço inválido é erro com o caminho do arquivo, e o `claude` não abre. Arquivo ausente não é erro.
 - A config do projeto só escolhe modelos e esforço; não carrega prompts nem comandos, então clonar um repositório desconhecido não executa nada.
+
+### Templates por plano
+
+Rode `aurora template` para listar os templates JSONC prontos para os planos pagos da Anthropic (limites e modelos de dezembro de 2026), ou grave um direto no seu arquivo de config:
+
+```bash
+aurora template pro > ~/.config/aurora/config.jsonc
+aurora template max > ~/.config/aurora/config.jsonc
+aurora template ultra > ~/.config/aurora/config.jsonc
+```
+
+| Plano | Preço e limites | Modelos incluídos | Presets do template |
+|---|---|---|---|
+| `pro` | $20/mês; 1x limite de 5h e semanal | `opus`, `sonnet`, `haiku` (sem `fable`) | `pro`, `pro-saver`, `pro-deep` |
+| `max` | $100/mês; 5x Pro em 5h e semanal; `fable` até 50% semanal | `fable`, `opus`, `sonnet`, `haiku` | `max`, `max-fable`, `max-saver` |
+| `ultra` | $200/mês; 10x Pro semanal, sem limite de 5h; `fable` até 50% semanal | `fable`, `opus`, `sonnet`, `haiku` | `ultra`, `ultra-fable`, `ultra-fast` |
+
+Os arquivos originais ficam em `templates/pro.jsonc`, `templates/max.jsonc` e `templates/ultra.jsonc` e são embutidos no binário.
 
 ## Instalação
 

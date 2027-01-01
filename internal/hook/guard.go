@@ -32,6 +32,12 @@ func guard(in event) error {
 	if in.AgentID != "" {
 		return nil
 	}
+	if in.ToolName != "" &&
+		in.ToolName != "Edit" &&
+		in.ToolName != "Write" &&
+		in.ToolName != "NotebookEdit" {
+		return nil
+	}
 	s, found, err := loadState(in.SessionID)
 	if err != nil {
 		return err
@@ -65,10 +71,29 @@ func guard(in event) error {
 	if err != nil {
 		return err
 	}
-	if !within(root, file) || exempt(file, root) {
+	if !within(root, file) || exempt(file, root) || exemptClaude(file) {
 		return nil
 	}
 	return ErrBlocked
+}
+
+func exemptClaude(file string) bool {
+	dir, _ := envx.GetOr("CLAUDE_CONFIG_DIR", "")
+	if dir == "" {
+		home, _ := envx.GetOr("HOME", "")
+		if home != "" {
+			dir = filepath.Join(home, ".claude")
+		}
+	}
+	if dir == "" {
+		return false
+	}
+	resolved, err := resolve(dir)
+	if err != nil {
+		return false
+	}
+	return within(filepath.Join(resolved, "projects"), file) ||
+		within(filepath.Join(resolved, "plans"), file)
 }
 
 func pathEqual(a, b string, fold bool) bool {

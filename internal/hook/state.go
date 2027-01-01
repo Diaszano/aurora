@@ -19,7 +19,7 @@ type state struct {
 
 const stateTTL = 30 * 24 * time.Hour
 
-var sessionID = regexp.MustCompile(`\A[A-Za-z0-9-]+\z`)
+var sessionID = regexp.MustCompile(`\A[A-Za-z0-9_-]+\z`)
 
 func sessionsDir() (string, error) {
 	cache, err := os.UserCacheDir()

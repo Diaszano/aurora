@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -30,6 +31,7 @@ type event struct {
 	AgentID       string    `json:"agent_id"`
 	CommandName   string    `json:"command_name"`
 	CommandArgs   string    `json:"command_args"`
+	ToolName      string    `json:"tool_name"`
 	ToolInput     toolInput `json:"tool_input"`
 }
 
@@ -63,6 +65,7 @@ func start(in event, stdout io.Writer, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	pluginRoot, _ := envx.GetOr("CLAUDE_PLUGIN_ROOT", "")
 	if !team.IsFormatted(value) {
 		if in.Source == "clear" {
 			return removeState(in.SessionID)
@@ -77,12 +80,16 @@ func start(in event, stdout io.Writer, now time.Time) error {
 		if !found || !s.On {
 			return nil
 		}
-		return inject(stdout, plainOpening, s.Args)
+		return inject(stdout, withVersionWarning(plainOpening, pluginRoot), s.Args)
 	}
 
 	envFile, err := envx.GetOr("CLAUDE_ENV_FILE", "")
 	if err == nil {
-		unsetVars(envFile, "AURORA_TEAM")
+		unsetList := []string{"AURORA_TEAM"}
+		if v, _ := envx.GetOr("AURORA_UNSET_MODEL", ""); v == "1" {
+			unsetList = append(unsetList, "ANTHROPIC_MODEL", "AURORA_UNSET_MODEL")
+		}
+		unsetVars(envFile, unsetList...)
 	}
 	s := state{On: true}
 	opening := fmt.Sprintf(startOpening, value)
@@ -90,7 +97,7 @@ func start(in event, stdout io.Writer, now time.Time) error {
 		opening = fmt.Sprintf(compactOpening, value)
 		prev, found, err := loadState(in.SessionID)
 		if err != nil {
-			return inject(stdout, withWarning(opening, err), "")
+			return inject(stdout, withVersionWarning(withWarning(opening, err), pluginRoot), "")
 		}
 		if found && !prev.On {
 			return nil
@@ -99,6 +106,7 @@ func start(in event, stdout io.Writer, now time.Time) error {
 			s = prev
 		}
 	}
+	opening = withVersionWarning(opening, pluginRoot)
 	if err := saveState(in.SessionID, s); err != nil {
 		return inject(stdout, withWarning(opening, err), s.Args)
 	}
@@ -109,7 +117,7 @@ func command(in event) error {
 	if in.CommandName != "aurora:aurora" {
 		return nil
 	}
-	args := strings.Fields(in.CommandArgs)
+	args := strings.Fields(strings.ToLower(in.CommandArgs))
 	switch {
 	case len(args) == 1 && args[0] == "off":
 		return saveState(in.SessionID, state{})
@@ -119,6 +127,39 @@ func command(in event) error {
 		return saveState(in.SessionID, state{On: true, Args: strings.Join(args, " ")})
 	}
 	return nil
+}
+
+func versionWarning(pluginRoot string) string {
+	if pluginRoot == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(filepath.Join(pluginRoot, ".claude-plugin", "plugin.json"))
+	if err != nil {
+		return ""
+	}
+	var m struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &m); err != nil || m.Version == "" {
+		return ""
+	}
+	binVersion := aurora.Version()
+	if m.Version == binVersion {
+		return ""
+	}
+	return fmt.Sprintf(
+		"Warning: aurora binary (%s) and plugin (%s) versions differ; "+
+			"rebuild the binary from the plugin directory.",
+		binVersion,
+		m.Version,
+	)
+}
+
+func withVersionWarning(opening, pluginRoot string) string {
+	if w := versionWarning(pluginRoot); w != "" {
+		return opening + "\n" + w
+	}
+	return opening
 }
 
 func withWarning(opening string, err error) string {
