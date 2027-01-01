@@ -1,3 +1,9 @@
+## [0.5.0](https://github.com/Diaszano/orq/compare/v0.4.0...v0.5.0) (2027-01-01)
+
+### Features
+
+* block project edits by the orchestrator ([#5](https://github.com/Diaszano/orq/issues/5)) ([5594ce6](https://github.com/Diaszano/orq/commit/5594ce69456bf04f0517337850095c809fba2c8a))
+
 ## [0.4.0](https://github.com/Diaszano/orq/compare/v0.3.0...v0.4.0) (2027-01-01)
 
 ### Features
