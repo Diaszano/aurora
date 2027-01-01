@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/Diaszano/orq"
 	"github.com/Diaszano/orq/internal/hook"
@@ -41,7 +42,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "hook":
-			if err := hook.Run(stdin, stdout); err != nil {
+			if err := hook.Run(stdin, stdout, time.Now()); err != nil {
 				fmt.Fprintln(stderr, "orq:", err)
 				return 1
 			}

@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,18 +64,26 @@ func TestHookCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cfg struct {
-		Hooks struct {
-			SessionStart []struct {
-				Hooks []struct {
-					Command string `json:"command"`
-				} `json:"hooks"`
-			} `json:"SessionStart"`
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string `json:"command"`
+			} `json:"hooks"`
 		} `json:"hooks"`
 	}
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	command := cfg.Hooks.SessionStart[0].Hooks[0].Command
+	events := slices.Sorted(maps.Keys(cfg.Hooks))
+	want := []string{"PreToolUse", "SessionStart", "UserPromptExpansion"}
+	if !slices.Equal(events, want) {
+		t.Fatalf("events = %v, expected %v", events, want)
+	}
+	command := cfg.Hooks["SessionStart"][0].Hooks[0].Command
+	for _, event := range events {
+		if got := cfg.Hooks[event][0].Hooks[0].Command; got != command {
+			t.Errorf("%s command = %q, expected %q", event, got, command)
+		}
+	}
 
 	fake := t.TempDir()
 	script := "#!/bin/sh\necho \"$ORQ_HOOK $*\"\n"
@@ -90,8 +100,8 @@ func TestHookCommand(t *testing.T) {
 		want string
 	}{
 		{"orq session", fake, []string{team}, "1 hook\n"},
-		{"plain claude", fake, nil, ""},
-		{"ORQ_EXECUTOR alone does not enable", fake, []string{"ORQ_EXECUTOR=haiku"}, ""},
+		{"plain claude", fake, nil, "1 hook\n"},
+		{"ORQ_EXECUTOR alone does not enable", fake, []string{"ORQ_EXECUTOR=haiku"}, "1 hook\n"},
 		{"no orq in PATH", empty, []string{team}, ""},
 		{"already inside the hook", fake, []string{team, "ORQ_HOOK=1"}, ""},
 	}

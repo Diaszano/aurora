@@ -1,11 +1,13 @@
-// Package hook injects the orchestrator mode rules at the start of the session.
+// Package hook keeps the orchestrator mode of each session and injects its rules at the start.
 package hook
 
 import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/Diaszano/gocore/envx"
 
@@ -13,39 +15,124 @@ import (
 	"github.com/Diaszano/orq/internal/team"
 )
 
-type event struct {
-	HookEventName string `json:"hook_event_name"`
-	Source        string `json:"source"`
+type toolInput struct {
+	FilePath     string `json:"file_path"`
+	NotebookPath string `json:"notebook_path"`
 }
 
-// Run reads the hook event from stdin and, in a session opened by orq, writes the rules to stdout.
-func Run(stdin io.Reader, stdout io.Writer) error {
+type event struct {
+	HookEventName string    `json:"hook_event_name"`
+	SessionID     string    `json:"session_id"`
+	CWD           string    `json:"cwd"`
+	Source        string    `json:"source"`
+	AgentID       string    `json:"agent_id"`
+	CommandName   string    `json:"command_name"`
+	CommandArgs   string    `json:"command_args"`
+	ToolInput     toolInput `json:"tool_input"`
+}
+
+const (
+	startOpening   = "The user opened this session with `orq`. Orchestrator mode is on with this team: %s. This replaces any earlier `/orq` choice."
+	compactOpening = "Orchestrator mode is still on in this session, opened with `orq`, with this team: %s."
+	plainOpening   = "Orchestrator mode is still on in this session, with the models defined in the plugin agents."
+	offOpening     = "The edit guard is off in this session, because `orq` could not save its state: %v"
+)
+
+// Run reads the hook event from stdin and writes the rules to stdout when the session is in orchestrator mode.
+func Run(stdin io.Reader, stdout io.Writer, now time.Time) error {
 	var in event
 	if err := json.NewDecoder(stdin).Decode(&in); err != nil {
 		return err
 	}
-	if in.HookEventName != "SessionStart" {
-		return nil
+	switch in.HookEventName {
+	case "SessionStart":
+		return start(in, stdout, now)
+	case "UserPromptExpansion":
+		return command(in)
 	}
+	return nil
+}
+
+func start(in event, stdout io.Writer, now time.Time) error {
+	defer func() { _ = pruneStates(now) }()
 	value, err := envx.GetOr("ORQ_TEAM", "")
 	if err != nil {
 		return err
 	}
 	if !team.IsFormatted(value) {
-		return nil
+		if in.Source != "compact" {
+			return nil
+		}
+		s, found, err := loadState(in.SessionID)
+		if err != nil {
+			return err
+		}
+		if !found || !s.On {
+			return nil
+		}
+		return inject(stdout, plainOpening, s.Args)
 	}
 
-	opening := fmt.Sprintf(
-		"The user opened this session with `orq`. Orchestrator mode is on with this team: %s. This replaces any earlier `/orq` choice.",
-		value,
-	)
+	unsetTeam()
+	s := state{On: true}
+	opening := fmt.Sprintf(startOpening, value)
 	if in.Source == "compact" {
-		opening = fmt.Sprintf(
-			"The user opened this session with `orq`, with this team: %s. If they later ran `/orq` with other models or `off`, that later choice wins over the team below.",
-			value,
-		)
+		prev, found, err := loadState(in.SessionID)
+		if err != nil {
+			return inject(stdout, fmt.Sprintf(offOpening, err), "")
+		}
+		if found && !prev.On {
+			return nil
+		}
+		if found {
+			s = prev
+		}
+		opening = fmt.Sprintf(compactOpening, value)
 	}
+	if err := saveState(in.SessionID, s); err != nil {
+		return inject(stdout, fmt.Sprintf(offOpening, err), "")
+	}
+	return inject(stdout, opening, s.Args)
+}
+
+func command(in event) error {
+	if in.CommandName != "orq:orq" {
+		return nil
+	}
+	args := strings.Fields(in.CommandArgs)
+	s := state{}
+	if len(args) == 0 {
+		s.On = true
+	} else if len(args) <= 2 && allAliases(args) {
+		s = state{On: true, Args: strings.Join(args, " ")}
+	}
+	return saveState(in.SessionID, s)
+}
+
+func allAliases(args []string) bool {
+	for _, a := range args {
+		if !team.IsAlias(a) {
+			return false
+		}
+	}
+	return true
+}
+
+func unsetTeam() {
+	path, err := envx.GetOr("CLAUDE_ENV_FILE", "")
+	if err != nil || path == "" {
+		return
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		return
+	}
+	_, _ = f.WriteString("unset ORQ_TEAM\n")
+	_ = f.Close()
+}
+
+func inject(stdout io.Writer, opening, args string) error {
 	_, rest, _ := strings.Cut(orq.Skill, "\n---\n")
-	_, err = io.WriteString(stdout, opening+"\n"+strings.ReplaceAll(rest, "$ARGUMENTS", ""))
+	_, err := io.WriteString(stdout, opening+"\n"+strings.ReplaceAll(rest, "$ARGUMENTS", args))
 	return err
 }
