@@ -1,3 +1,9 @@
+## [0.8.0](https://github.com/Diaszano/aurora/compare/v0.7.0...v0.8.0) (2027-01-01)
+
+### Features
+
+* add JSON Schema for config.json and config.jsonc ([#11](https://github.com/Diaszano/aurora/issues/11)) ([8640619](https://github.com/Diaszano/aurora/commit/8640619d566c652a870b78892519f8bd637b0c04))
+
 ## [0.7.0](https://github.com/Diaszano/aurora/compare/v0.6.0...v0.7.0) (2027-01-01)
 
 ### Features
