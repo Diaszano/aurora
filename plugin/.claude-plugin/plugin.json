@@ -1,7 +1,7 @@
 {
-  "name": "orq",
+  "name": "aurora",
   "version": "0.5.0",
   "description": "Orchestrator mode for Claude Code: one model plans and delegates to a team of specialists.",
   "author": { "name": "Diaszano" },
-  "repository": "https://github.com/Diaszano/orq"
+  "repository": "https://github.com/Diaszano/aurora"
 }

@@ -60,12 +60,12 @@ func TestAgentsJSON(t *testing.T) {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	want := []string{"orq:designer", "orq:executor", "orq:explorer", "orq:oracle"}
+	want := []string{"aurora:designer", "aurora:executor", "aurora:explorer", "aurora:oracle"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("keys = %v", keys)
 	}
 
-	oracle := agents["orq:oracle"]
+	oracle := agents["aurora:oracle"]
 	if oracle["model"] != "claude-opus-5-5" || oracle["effort"] != "low" {
 		t.Errorf("oracle = %v", oracle)
 	}
@@ -73,10 +73,10 @@ func TestAgentsJSON(t *testing.T) {
 	if !slices.Equal(anyToStrings(tools), []string{"Edit", "Write", "NotebookEdit"}) {
 		t.Errorf("oracle disallowedTools = %v", oracle["disallowedTools"])
 	}
-	if _, ok := agents["orq:explorer"]["effort"]; ok {
-		t.Errorf("explorer has effort: %v", agents["orq:explorer"])
+	if _, ok := agents["aurora:explorer"]["effort"]; ok {
+		t.Errorf("explorer has effort: %v", agents["aurora:explorer"])
 	}
-	if _, ok := agents["orq:executor"]["disallowedTools"]; ok {
+	if _, ok := agents["aurora:executor"]["disallowedTools"]; ok {
 		t.Errorf("executor has disallowedTools")
 	}
 

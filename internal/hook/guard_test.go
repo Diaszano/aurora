@@ -108,7 +108,7 @@ func TestGuard(t *testing.T) {
 		},
 		{name: "plan in docs", input: toolInput{FilePath: root + "/docs/plan.md"}},
 		{name: "nested plan in docs", input: toolInput{FilePath: root + "/docs/a/b/plan.MD"}},
-		{name: "orq folder", input: toolInput{FilePath: root + "/.orq/deepwork/x.md"}},
+		{name: "aurora folder", input: toolInput{FilePath: root + "/.aurora/deepwork/x.md"}},
 		{name: "worktree plan", input: toolInput{FilePath: root + "/.worktrees/x/docs/plan.md"}},
 		{name: "other folder", input: toolInput{FilePath: outside + "/a.go"}},
 		{name: "sibling with the same prefix", input: toolInput{FilePath: sibling + "/a.go"}},
@@ -142,7 +142,7 @@ func TestGuard(t *testing.T) {
 			if !errors.Is(err, ErrBlocked) {
 				t.Fatalf("error = %v, expected ErrBlocked", err)
 			}
-			for _, s := range []string{"orq:executor", "orq:designer", "/orq off"} {
+			for _, s := range []string{"aurora:executor", "aurora:designer", "/aurora off"} {
 				if !strings.Contains(err.Error(), s) {
 					t.Errorf("message does not contain %q: %v", s, err)
 				}
@@ -153,7 +153,7 @@ func TestGuard(t *testing.T) {
 
 func TestGuardOutsideGit(t *testing.T) {
 	proj := t.TempDir()
-	for _, name := range []string{"main.go", "docs/script.sh", "sub/docs/plan.md", "docs/plan.md", "docs/a/plan.md", ".orq/x.md"} {
+	for _, name := range []string{"main.go", "docs/script.sh", "sub/docs/plan.md", "docs/plan.md", "docs/a/plan.md", ".aurora/x.md"} {
 		path := filepath.Join(proj, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
@@ -169,7 +169,7 @@ func TestGuardOutsideGit(t *testing.T) {
 	}{
 		{name: "plan in docs", file: "docs/plan.md"},
 		{name: "nested plan in docs", file: "docs/a/plan.md"},
-		{name: "orq folder", file: ".orq/x.md"},
+		{name: "aurora folder", file: ".aurora/x.md"},
 		{name: "source file", file: "main.go", blocked: true},
 		{name: "script in docs", file: "docs/script.sh", blocked: true},
 		{name: "plan in a subfolder docs", file: "sub/docs/plan.md", blocked: true},

@@ -1,4 +1,4 @@
-// Package launch builds the claude command line from the orq arguments and runs it.
+// Package launch builds the claude command line from the aurora arguments and runs it.
 package launch
 
 import (
@@ -10,7 +10,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/Diaszano/orq/internal/team"
+	"github.com/Diaszano/aurora/internal/team"
 )
 
 type launch struct {
@@ -51,7 +51,7 @@ func parse(args []string) (launch, error) {
 		name, value, hasValue := strings.Cut(arg, "=")
 		if name == "--agents" {
 			return launch{}, errors.New(
-				"orq already sets --agents with the team; to use your own agents, open claude directly",
+				"aurora already sets --agents with the team; to use your own agents, open claude directly",
 			)
 		}
 		if name != "--preset" && roleFlags[name] == "" {
@@ -87,7 +87,7 @@ func (l launch) command(p team.Preset) ([]string, []string, error) {
 		return nil, nil, err
 	}
 	args := []string{"--agents", agents}
-	env := []string{"ORQ_TEAM=" + team.Format(p)}
+	env := []string{"AURORA_TEAM=" + team.Format(p)}
 	model := p[team.Orchestrator].Model
 	if l.flags[team.Orchestrator].Model != "" {
 		args = append(args, "--model", model)
@@ -118,7 +118,7 @@ func envValue(environ []string, key string) string {
 	return ""
 }
 
-// Run interprets the orq arguments and replaces the process with claude, using the environ environment.
+// Run interprets the aurora arguments and replaces the process with claude, using the environ environment.
 func Run(cliArgs, environ []string) error {
 	l, err := parse(cliArgs)
 	if err != nil {

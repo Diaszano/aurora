@@ -1,5 +1,5 @@
-// Package orq embeds the skill and the plugin version in the binary.
-package orq
+// Package aurora embeds the skill and the plugin version in the binary.
+package aurora
 
 import (
 	"embed"
@@ -8,7 +8,7 @@ import (
 
 // Skill is the plugin's SKILL.md, with the rules the hook injects into the session.
 //
-//go:embed plugin/skills/orq/SKILL.md
+//go:embed plugin/skills/aurora/SKILL.md
 var Skill string
 
 // Agents are the plugin's agent files, in plugin/agents.

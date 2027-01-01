@@ -54,12 +54,12 @@ var builtin = map[string]Preset{
 // GlobalConfig returns the user's config: under xdg if it is absolute, or under home/.config; empty without either.
 func GlobalConfig(xdg, home string) string {
 	if filepath.IsAbs(xdg) {
-		return filepath.Join(xdg, "orq", "config.json")
+		return filepath.Join(xdg, "aurora", "config.json")
 	}
 	if home == "" {
 		return ""
 	}
-	return filepath.Join(home, ".config", "orq", "config.json")
+	return filepath.Join(home, ".config", "aurora", "config.json")
 }
 
 // Root returns the root of the git repository that contains dir, or dir outside a repository.
@@ -74,9 +74,9 @@ func Root(dir string) string {
 	}
 }
 
-// ProjectConfig returns .orq/config.json at the root of the git repository that contains dir, or in dir outside a repository.
+// ProjectConfig returns .aurora/config.json at the root of the git repository that contains dir, or in dir outside a repository.
 func ProjectConfig(dir string) string {
-	return filepath.Join(Root(dir), ".orq", "config.json")
+	return filepath.Join(Root(dir), ".aurora", "config.json")
 }
 
 // Load reads and validates the config file; an empty path or a missing file returns an empty Config, without error.

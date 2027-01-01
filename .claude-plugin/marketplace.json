@@ -1,9 +1,9 @@
 {
-  "name": "orq",
+  "name": "aurora",
   "owner": { "name": "Diaszano" },
   "plugins": [
     {
-      "name": "orq",
+      "name": "aurora",
       "source": "./plugin",
       "description": "Orchestrator mode for Claude Code: one model plans and delegates to a team of specialists."
     }

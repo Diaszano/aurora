@@ -25,7 +25,7 @@ func sessionsDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(cache, "orq", "sessions"), nil
+	return filepath.Join(cache, "aurora", "sessions"), nil
 }
 
 func statePath(session string) (string, error) {

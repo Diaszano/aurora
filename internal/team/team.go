@@ -1,4 +1,4 @@
-// Package team defines the orq team: roles, models, presets and config.
+// Package team defines the aurora team: roles, models, presets and config.
 package team
 
 import (

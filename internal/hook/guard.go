@@ -9,7 +9,7 @@ import (
 
 	"github.com/Diaszano/gocore/envx"
 
-	"github.com/Diaszano/orq/internal/team"
+	"github.com/Diaszano/aurora/internal/team"
 )
 
 // ErrBlocked is returned by Run when the edit guard blocks an edit.
@@ -18,7 +18,7 @@ var ErrBlocked error = blockedError{}
 type blockedError struct{}
 
 func (blockedError) Error() string {
-	return "orchestrator mode is on, so this session does not edit project files. Delegate this change to orq:executor, or to orq:designer for interface work. Only .orq/ and Markdown files in docs/ are yours to edit. Do not make the change through Bash or another tool. The user can turn the mode off with /orq off."
+	return "orchestrator mode is on, so this session does not edit project files. Delegate this change to aurora:executor, or to aurora:designer for interface work. Only .aurora/ and Markdown files in docs/ are yours to edit. Do not make the change through Bash or another tool. The user can turn the mode off with /aurora off."
 }
 
 func guard(in event) error {
@@ -72,7 +72,7 @@ func exempt(file, root string) bool {
 		}
 		top, _, nested := strings.Cut(rel, string(filepath.Separator))
 		if nested &&
-			(top == ".orq" || (top == "docs" && strings.EqualFold(filepath.Ext(file), ".md"))) {
+			(top == ".aurora" || (top == "docs" && strings.EqualFold(filepath.Ext(file), ".md"))) {
 			return true
 		}
 	}
