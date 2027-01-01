@@ -1,4 +1,4 @@
-module github.com/Diaszano/orq
+module github.com/Diaszano/aurora
 
 go 1.27
 

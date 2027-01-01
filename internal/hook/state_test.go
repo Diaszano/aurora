@@ -10,7 +10,7 @@ func isolate(t *testing.T) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	t.Setenv("ORQ_TEAM", "")
+	t.Setenv("AURORA_TEAM", "")
 	t.Setenv("CLAUDE_ENV_FILE", "")
 	t.Setenv("CLAUDE_PROJECT_DIR", "")
 }

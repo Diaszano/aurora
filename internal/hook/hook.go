@@ -11,8 +11,8 @@ import (
 
 	"github.com/Diaszano/gocore/envx"
 
-	"github.com/Diaszano/orq"
-	"github.com/Diaszano/orq/internal/team"
+	"github.com/Diaszano/aurora"
+	"github.com/Diaszano/aurora/internal/team"
 )
 
 type toolInput struct {
@@ -32,10 +32,10 @@ type event struct {
 }
 
 const (
-	startOpening   = "The user opened this session with `orq`. Orchestrator mode is on with this team: %s. This replaces any earlier `/orq` choice."
-	compactOpening = "Orchestrator mode is still on in this session, opened with `orq`, with this team: %s."
+	startOpening   = "The user opened this session with `aurora`. Orchestrator mode is on with this team: %s. This replaces any earlier `/aurora` choice."
+	compactOpening = "Orchestrator mode is still on in this session, opened with `aurora`, with this team: %s."
 	plainOpening   = "Orchestrator mode is still on in this session, with the models defined in the plugin agents."
-	offOpening     = "The edit guard is off in this session, because `orq` could not save its state: %v"
+	offOpening     = "The edit guard is off in this session, because `aurora` could not save its state: %v"
 )
 
 // Run reads the hook event from stdin and writes the rules to stdout when the session is in orchestrator mode.
@@ -57,7 +57,7 @@ func Run(stdin io.Reader, stdout io.Writer, now time.Time) error {
 
 func start(in event, stdout io.Writer, now time.Time) error {
 	defer func() { _ = pruneStates(now) }()
-	value, err := envx.GetOr("ORQ_TEAM", "")
+	value, err := envx.GetOr("AURORA_TEAM", "")
 	if err != nil {
 		return err
 	}
@@ -98,7 +98,7 @@ func start(in event, stdout io.Writer, now time.Time) error {
 }
 
 func command(in event) error {
-	if in.CommandName != "orq:orq" {
+	if in.CommandName != "aurora:aurora" {
 		return nil
 	}
 	args := strings.Fields(in.CommandArgs)
@@ -135,12 +135,12 @@ func unsetTeam() {
 	if err != nil {
 		return
 	}
-	_, _ = f.WriteString("unset ORQ_TEAM\n")
+	_, _ = f.WriteString("unset AURORA_TEAM\n")
 	_ = f.Close()
 }
 
 func inject(stdout io.Writer, opening, args string) error {
-	_, rest, _ := strings.Cut(orq.Skill, "\n---\n")
+	_, rest, _ := strings.Cut(aurora.Skill, "\n---\n")
 	_, err := io.WriteString(stdout, opening+"\n"+strings.ReplaceAll(rest, "$ARGUMENTS", args))
 	return err
 }

@@ -1,18 +1,18 @@
-package orq_test
+package aurora_test
 
 import (
 	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/Diaszano/orq"
+	"github.com/Diaszano/aurora"
 )
 
 func TestEmbedded(t *testing.T) {
-	if !strings.HasPrefix(orq.Skill, "---\nname: orq\n") {
-		t.Errorf("unexpected SKILL.md: %.40q", orq.Skill)
+	if !strings.HasPrefix(aurora.Skill, "---\nname: aurora\n") {
+		t.Errorf("unexpected SKILL.md: %.40q", aurora.Skill)
 	}
-	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(orq.Version()) {
-		t.Errorf("version = %q", orq.Version())
+	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(aurora.Version()) {
+		t.Errorf("version = %q", aurora.Version())
 	}
 }

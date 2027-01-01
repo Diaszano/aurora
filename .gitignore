@@ -7,7 +7,7 @@
 *.prof
 /bin/
 /dist/
-/orq
+/aurora
 
 # Coverage
 *.out

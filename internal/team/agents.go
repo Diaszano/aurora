@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Diaszano/orq"
+	"github.com/Diaszano/aurora"
 )
 
 type agent struct {
@@ -17,11 +17,11 @@ type agent struct {
 	DisallowedTools []string `json:"disallowedTools,omitempty"`
 }
 
-// AgentsJSON builds the value of --agents: one orq:<role> agent per role in Roles, with the model and effort from p and the text from plugin/agents.
+// AgentsJSON builds the value of --agents: one aurora:<role> agent per role in Roles, with the model and effort from p and the text from plugin/agents.
 func AgentsJSON(p Preset) (string, error) {
 	out := make(map[string]agent, len(Roles))
 	for _, role := range Roles {
-		src, err := orq.Agents.ReadFile("plugin/agents/" + role + ".md")
+		src, err := aurora.Agents.ReadFile("plugin/agents/" + role + ".md")
 		if err != nil {
 			return "", err
 		}
@@ -44,7 +44,7 @@ func AgentsJSON(p Preset) (string, error) {
 				a.DisallowedTools = append(a.DisallowedTools, strings.TrimSpace(tool))
 			}
 		}
-		out["orq:"+role] = a
+		out["aurora:"+role] = a
 	}
 	b, err := json.Marshal(out)
 	if err != nil {

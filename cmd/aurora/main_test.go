@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Diaszano/orq"
+	"github.com/Diaszano/aurora"
 )
 
 func TestRunOwnCommands(t *testing.T) {
@@ -22,8 +22,8 @@ func TestRunOwnCommands(t *testing.T) {
 		{"--help", "claude --help"},
 		{"--help", "--preset"},
 		{"-h", "claude --help"},
-		{"--version", "orq " + orq.Version() + "\n"},
-		{"-v", "orq " + orq.Version() + "\n"},
+		{"--version", "aurora " + aurora.Version() + "\n"},
+		{"-v", "aurora " + aurora.Version() + "\n"},
 	}
 	for _, tt := range tests {
 		var stdout, stderr strings.Builder
@@ -53,7 +53,7 @@ func TestRunPassesThrough(t *testing.T) {
 func TestRunHookError(t *testing.T) {
 	var stdout, stderr strings.Builder
 	code := run([]string{"hook"}, strings.NewReader("{"), &stdout, &stderr)
-	if code != 1 || stdout.String() != "" || !strings.HasPrefix(stderr.String(), "orq: ") {
+	if code != 1 || stdout.String() != "" || !strings.HasPrefix(stderr.String(), "aurora: ") {
 		t.Errorf("code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
 	}
 }
@@ -62,7 +62,7 @@ func TestRunHookBlocked(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("CLAUDE_ENV_FILE", "")
-	t.Setenv("ORQ_TEAM", "explorer=haiku,oracle=opus,designer=sonnet,executor=haiku")
+	t.Setenv("AURORA_TEAM", "explorer=haiku,oracle=opus,designer=sonnet,executor=haiku")
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, ".git"), 0o755); err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestRunHookBlocked(t *testing.T) {
 	if code := run([]string{"hook"}, strings.NewReader(string(edit)), &stdout, &stderr); code != 2 {
 		t.Errorf("PreToolUse: code = %d, expected 2", code)
 	}
-	if stdout.String() != "" || !strings.Contains(stderr.String(), "orq:executor") {
+	if stdout.String() != "" || !strings.Contains(stderr.String(), "aurora:executor") {
 		t.Errorf("stdout = %q, stderr = %q", stdout.String(), stderr.String())
 	}
 }
@@ -123,24 +123,29 @@ func TestHookCommand(t *testing.T) {
 	}
 
 	fake := t.TempDir()
-	script := "#!/bin/sh\necho \"$ORQ_HOOK $*\"\n"
-	if err := os.WriteFile(filepath.Join(fake, "orq"), []byte(script), 0o755); err != nil {
+	script := "#!/bin/sh\necho \"$AURORA_HOOK $*\"\n"
+	if err := os.WriteFile(filepath.Join(fake, "aurora"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	empty := t.TempDir()
 
-	const team = "ORQ_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=haiku"
+	const team = "AURORA_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=haiku"
 	tests := []struct {
 		name string
 		path string
 		env  []string
 		want string
 	}{
-		{"orq session", fake, []string{team}, "1 hook\n"},
+		{"aurora session", fake, []string{team}, "1 hook\n"},
 		{"plain claude", fake, nil, "1 hook\n"},
-		{"ORQ_EXECUTOR alone does not enable", fake, []string{"ORQ_EXECUTOR=haiku"}, "1 hook\n"},
-		{"no orq in PATH", empty, []string{team}, ""},
-		{"already inside the hook", fake, []string{team, "ORQ_HOOK=1"}, ""},
+		{
+			"AURORA_EXECUTOR alone does not enable",
+			fake,
+			[]string{"AURORA_EXECUTOR=haiku"},
+			"1 hook\n",
+		},
+		{"no aurora in PATH", empty, []string{team}, ""},
+		{"already inside the hook", fake, []string{team, "AURORA_HOOK=1"}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

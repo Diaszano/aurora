@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Diaszano/orq/internal/team"
+	"github.com/Diaszano/aurora/internal/team"
 )
 
 const defaultTeam = "explorer=haiku,oracle=opus,designer=sonnet,executor=sonnet"
@@ -61,8 +61,8 @@ func TestRunConfigErrors(t *testing.T) {
 		name string
 		file func(xdg string) string
 	}{
-		{"project", func(string) string { return filepath.Join(".orq", "config.json") }},
-		{"global", func(xdg string) string { return filepath.Join(xdg, "orq", "config.json") }},
+		{"project", func(string) string { return filepath.Join(".aurora", "config.json") }},
+		{"global", func(xdg string) string { return filepath.Join(xdg, "aurora", "config.json") }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -79,13 +79,13 @@ func TestRunConfigErrors(t *testing.T) {
 }
 
 func TestRunExecsClaude(t *testing.T) {
-	if os.Getenv("ORQ_TEST_EXEC") == "1" {
+	if os.Getenv("AURORA_TEST_EXEC") == "1" {
 		t.Fatal(Run([]string{"fable", "haiku", "-p", "do this"}, os.Environ()))
 	}
 	xdg := isolate(t)
-	writeFile(t, filepath.Join(xdg, "orq", "config.json"),
+	writeFile(t, filepath.Join(xdg, "aurora", "config.json"),
 		`{"presets":{"default":{"designer":{"model":"opus"}}}}`)
-	dir := fakeClaude(t, "#!/bin/sh\nprintf '%s\\n' \"$ORQ_TEAM\" \"$@\"\nexit 7\n")
+	dir := fakeClaude(t, "#!/bin/sh\nprintf '%s\\n' \"$AURORA_TEAM\" \"$@\"\nexit 7\n")
 
 	p, err := team.Resolve(
 		"",
@@ -102,7 +102,7 @@ func TestRunExecsClaude(t *testing.T) {
 	}
 
 	cmd := exec.Command(os.Args[0], "-test.run=^TestRunExecsClaude$")
-	cmd.Env = MergeEnv(os.Environ(), []string{"ORQ_TEST_EXEC=1", "PATH=" + dir})
+	cmd.Env = MergeEnv(os.Environ(), []string{"AURORA_TEST_EXEC=1", "PATH=" + dir})
 	out, err := cmd.Output()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 7 {
@@ -122,7 +122,7 @@ func TestCommand(t *testing.T) {
 		args []string
 		env  []string
 	}{
-		{"defaults", nil, nil, []string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"}},
+		{"defaults", nil, nil, []string{"AURORA_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"}},
 		{
 			"named options",
 			[]string{
@@ -136,14 +136,14 @@ func TestCommand(t *testing.T) {
 				"abc",
 			},
 			[]string{"--model", "sonnet", "--resume", "abc"},
-			[]string{"ORQ_TEAM=explorer=haiku,oracle=sonnet,designer=sonnet,executor=haiku"},
+			[]string{"AURORA_TEAM=explorer=haiku,oracle=sonnet,designer=sonnet,executor=haiku"},
 		},
 		{
 			"option with = after claude's own options",
 			[]string{"--resume", "abc", "--reviewer=haiku"},
 			[]string{"--resume", "abc"},
 			[]string{
-				"ORQ_TEAM=explorer=haiku,oracle=haiku,designer=sonnet,executor=sonnet",
+				"AURORA_TEAM=explorer=haiku,oracle=haiku,designer=sonnet,executor=sonnet",
 				"ANTHROPIC_MODEL=opus",
 			},
 		},
@@ -152,7 +152,7 @@ func TestCommand(t *testing.T) {
 			[]string{"--reviewer", "haiku", "--oracle", "fable"},
 			nil,
 			[]string{
-				"ORQ_TEAM=explorer=haiku,oracle=fable,designer=sonnet,executor=sonnet",
+				"AURORA_TEAM=explorer=haiku,oracle=fable,designer=sonnet,executor=sonnet",
 				"ANTHROPIC_MODEL=opus",
 			},
 		},
@@ -160,44 +160,44 @@ func TestCommand(t *testing.T) {
 			"shortcut with empty and spaced arguments",
 			[]string{"fable", "haiku", "do this", ""},
 			[]string{"--model", "fable", "do this", ""},
-			[]string{"ORQ_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=haiku"},
+			[]string{"AURORA_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=haiku"},
 		},
 		{
 			"prompt that starts with a model name",
 			[]string{"opus do this"},
 			[]string{"opus do this"},
-			[]string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
+			[]string{"AURORA_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
 		},
 		{
 			"full ID for the orchestrator",
 			[]string{"--orchestrator", "claude-opus-5-6", "-c"},
 			[]string{"--model", "claude-opus-5-6", "-c"},
-			[]string{"ORQ_TEAM=" + defaultTeam},
+			[]string{"AURORA_TEAM=" + defaultTeam},
 		},
 		{
 			"claude option with = passes unchanged",
 			[]string{"--model=haiku", "-p", "hi"},
 			[]string{"--model=haiku", "-p", "hi"},
-			[]string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
+			[]string{"AURORA_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
 		},
 		{
 			"nothing after -- is interpreted",
 			[]string{"mcp", "add", "x", "--", "cmd", "--executor", "y"},
 			[]string{"mcp", "add", "x", "--", "cmd", "--executor", "y"},
-			[]string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
+			[]string{"AURORA_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
 		},
 		{
 			"--agents after -- passes unchanged",
 			[]string{"--", "--agents", "{}", "--preset", "x"},
 			[]string{"--", "--agents", "{}", "--preset", "x"},
-			[]string{"ORQ_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
+			[]string{"AURORA_TEAM=" + defaultTeam, "ANTHROPIC_MODEL=opus"},
 		},
 		{
 			"cheap preset without orchestrator by flag",
 			[]string{"--preset", "cheap"},
 			nil,
 			[]string{
-				"ORQ_TEAM=explorer=haiku,oracle=opus,designer=haiku,executor=haiku",
+				"AURORA_TEAM=explorer=haiku,oracle=opus,designer=haiku,executor=haiku",
 				"ANTHROPIC_MODEL=sonnet",
 			},
 		},
@@ -205,14 +205,14 @@ func TestCommand(t *testing.T) {
 			"preset with = and orchestrator by flag",
 			[]string{"--preset=cheap", "--orchestrator", "fable"},
 			[]string{"--model", "fable"},
-			[]string{"ORQ_TEAM=explorer=haiku,oracle=opus,designer=haiku,executor=haiku"},
+			[]string{"AURORA_TEAM=explorer=haiku,oracle=opus,designer=haiku,executor=haiku"},
 		},
 		{
 			"roles swapped by flag",
 			[]string{"--oracle", "fable", "--explorer", "sonnet", "--designer", "opus"},
 			nil,
 			[]string{
-				"ORQ_TEAM=explorer=sonnet,oracle=fable,designer=opus,executor=sonnet",
+				"AURORA_TEAM=explorer=sonnet,oracle=fable,designer=opus,executor=sonnet",
 				"ANTHROPIC_MODEL=opus",
 			},
 		},
@@ -221,7 +221,7 @@ func TestCommand(t *testing.T) {
 			[]string{"--executor", "claude-sonnet-5-5"},
 			nil,
 			[]string{
-				"ORQ_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=claude-sonnet-5-5",
+				"AURORA_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=claude-sonnet-5-5",
 				"ANTHROPIC_MODEL=opus",
 			},
 		},
@@ -230,7 +230,7 @@ func TestCommand(t *testing.T) {
 			[]string{"fable", "claude-haiku-5-5", "-c"},
 			[]string{"--model", "fable", "-c"},
 			[]string{
-				"ORQ_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=claude-haiku-5-5",
+				"AURORA_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=claude-haiku-5-5",
 			},
 		},
 	}
@@ -288,8 +288,8 @@ func TestParseErrors(t *testing.T) {
 }
 
 func TestMergeEnv(t *testing.T) {
-	got := MergeEnv([]string{"PATH=/bin", "ORQ_TEAM=x"}, []string{"ORQ_TEAM=y"})
-	if want := []string{"PATH=/bin", "ORQ_TEAM=y"}; !slices.Equal(got, want) {
+	got := MergeEnv([]string{"PATH=/bin", "AURORA_TEAM=x"}, []string{"AURORA_TEAM=y"})
+	if want := []string{"PATH=/bin", "AURORA_TEAM=y"}; !slices.Equal(got, want) {
 		t.Errorf("MergeEnv = %q, expected %q", got, want)
 	}
 }

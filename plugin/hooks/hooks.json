@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -z \"$ORQ_HOOK\" ] && command -v orq >/dev/null 2>&1 || exit 0; ORQ_HOOK=1 orq hook",
+            "command": "[ -z \"$AURORA_HOOK\" ] && command -v aurora >/dev/null 2>&1 || exit 0; AURORA_HOOK=1 aurora hook",
             "timeout": 5
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -z \"$ORQ_HOOK\" ] && command -v orq >/dev/null 2>&1 || exit 0; ORQ_HOOK=1 orq hook",
+            "command": "[ -z \"$AURORA_HOOK\" ] && command -v aurora >/dev/null 2>&1 || exit 0; AURORA_HOOK=1 aurora hook",
             "timeout": 5
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -z \"$ORQ_HOOK\" ] && command -v orq >/dev/null 2>&1 || exit 0; ORQ_HOOK=1 orq hook",
+            "command": "[ -z \"$AURORA_HOOK\" ] && command -v aurora >/dev/null 2>&1 || exit 0; AURORA_HOOK=1 aurora hook",
             "timeout": 5
           }
         ]

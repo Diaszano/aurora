@@ -59,7 +59,7 @@ func TestRun(t *testing.T) {
 			want:  []string{teamValue, `Requested arguments: ""`},
 		},
 		{
-			name:  "ORQ_TEAM missing",
+			name:  "AURORA_TEAM missing",
 			input: startup,
 		},
 		{
@@ -81,7 +81,7 @@ func TestRun(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
-			t.Setenv("ORQ_TEAM", tt.value)
+			t.Setenv("AURORA_TEAM", tt.value)
 			got := runInput(t, tt.input)
 			if len(tt.want) == 0 {
 				if got != "" {
@@ -116,7 +116,7 @@ func TestStart(t *testing.T) {
 		for _, prior := range priors {
 			t.Run(source, func(t *testing.T) {
 				isolate(t)
-				t.Setenv("ORQ_TEAM", teamValue)
+				t.Setenv("AURORA_TEAM", teamValue)
 				if err := saveState("s1", prior); err != nil {
 					t.Fatal(err)
 				}
@@ -159,10 +159,10 @@ func TestStartWithoutCache(t *testing.T) {
 	if err := os.MkdirAll(cache, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cache, "orq"), []byte("x"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cache, "aurora"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ORQ_TEAM", teamValue)
+	t.Setenv("AURORA_TEAM", teamValue)
 	assertOrder(t, runInput(t, startup), teamValue, "edit guard is off", `Requested arguments: ""`)
 }
 
@@ -172,7 +172,7 @@ func TestStartEnvFile(t *testing.T) {
 		team string
 		want string
 	}{
-		{name: "with team", team: teamValue, want: "export A=1\nunset ORQ_TEAM\n"},
+		{name: "with team", team: teamValue, want: "export A=1\nunset AURORA_TEAM\n"},
 		{name: "without team", team: "", want: "export A=1\n"},
 	}
 	for _, tt := range tests {
@@ -183,7 +183,7 @@ func TestStartEnvFile(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Setenv("CLAUDE_ENV_FILE", envFile)
-			t.Setenv("ORQ_TEAM", tt.team)
+			t.Setenv("AURORA_TEAM", tt.team)
 			runInput(t, startup)
 			raw, err := os.ReadFile(envFile)
 			if err != nil {
@@ -237,7 +237,7 @@ func TestCompact(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
-			t.Setenv("ORQ_TEAM", tt.team)
+			t.Setenv("AURORA_TEAM", tt.team)
 			if tt.prior != nil {
 				if err := saveState("s1", *tt.prior); err != nil {
 					t.Fatal(err)
@@ -271,13 +271,13 @@ func TestCompactUnreadableState(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ORQ_TEAM", teamValue)
+	t.Setenv("AURORA_TEAM", teamValue)
 	assertOrder(t, runInput(t, compact), teamValue, "edit guard is off", `Requested arguments: ""`)
 
-	t.Setenv("ORQ_TEAM", "")
+	t.Setenv("AURORA_TEAM", "")
 	var stdout bytes.Buffer
 	if err := Run(strings.NewReader(compact), &stdout, testNow); err == nil {
-		t.Error("expected an error without ORQ_TEAM")
+		t.Error("expected an error without AURORA_TEAM")
 	}
 }
 
@@ -298,14 +298,14 @@ func TestStartCreatesEnvFile(t *testing.T) {
 	isolate(t)
 	envFile := filepath.Join(t.TempDir(), "env")
 	t.Setenv("CLAUDE_ENV_FILE", envFile)
-	t.Setenv("ORQ_TEAM", teamValue)
+	t.Setenv("AURORA_TEAM", teamValue)
 	runInput(t, startup)
 	raw, err := os.ReadFile(envFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(raw) != "unset ORQ_TEAM\n" {
-		t.Errorf("env file = %q, expected %q", raw, "unset ORQ_TEAM\n")
+	if string(raw) != "unset AURORA_TEAM\n" {
+		t.Errorf("env file = %q, expected %q", raw, "unset AURORA_TEAM\n")
 	}
 }
 
@@ -331,7 +331,7 @@ func TestCommandInvalidKeepsState(t *testing.T) {
 			if err := saveState("s1", prior); err != nil {
 				t.Fatal(err)
 			}
-			runInput(t, commandEvent(t, "orq:orq", args))
+			runInput(t, commandEvent(t, "aurora:aurora", args))
 			got, found, err := loadState("s1")
 			if err != nil || !found || got != prior {
 				t.Errorf("state = %+v, %v, %v; want %+v unchanged", got, found, err, prior)
@@ -342,7 +342,7 @@ func TestCommandInvalidKeepsState(t *testing.T) {
 
 func TestCommandInvalidWithoutState(t *testing.T) {
 	isolate(t)
-	runInput(t, commandEvent(t, "orq:orq", "gpt"))
+	runInput(t, commandEvent(t, "aurora:aurora", "gpt"))
 	if _, found, err := loadState("s1"); found || err != nil {
 		t.Errorf("found = %v, err = %v; want no state file", found, err)
 	}
@@ -356,25 +356,25 @@ func TestCommand(t *testing.T) {
 		args    string
 		want    state
 	}{
-		{name: "empty arguments", command: "orq:orq", want: state{On: true}},
+		{name: "empty arguments", command: "aurora:aurora", want: state{On: true}},
 		{
 			name:    "one model",
-			command: "orq:orq",
+			command: "aurora:aurora",
 			args:    "haiku",
 			want:    state{On: true, Args: "haiku"},
 		},
 		{
 			name:    "spaces",
-			command: "orq:orq",
+			command: "aurora:aurora",
 			args:    "  haiku   opus ",
 			want:    state{On: true, Args: "haiku opus"},
 		},
-		{name: "unknown model", command: "orq:orq", args: "gpt"},
-		{name: "three models", command: "orq:orq", args: "haiku opus sonnet"},
-		{name: "model and off", command: "orq:orq", args: "haiku off"},
-		{name: "full ID", command: "orq:orq", args: "claude-opus-5-6"},
+		{name: "unknown model", command: "aurora:aurora", args: "gpt"},
+		{name: "three models", command: "aurora:aurora", args: "haiku opus sonnet"},
+		{name: "model and off", command: "aurora:aurora", args: "haiku off"},
+		{name: "full ID", command: "aurora:aurora", args: "claude-opus-5-6"},
 		{name: "other command", command: "other:command", args: "haiku"},
-		{name: "off", prior: state{On: true, Args: "haiku"}, command: "orq:orq", args: "off"},
+		{name: "off", prior: state{On: true, Args: "haiku"}, command: "aurora:aurora", args: "off"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

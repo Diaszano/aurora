@@ -73,9 +73,9 @@ func TestIsModel(t *testing.T) {
 
 func TestGlobalConfig(t *testing.T) {
 	cases := []struct{ xdg, home, want string }{
-		{"/x", "/h", "/x/orq/config.json"},
-		{"", "/h", "/h/.config/orq/config.json"},
-		{"relative", "/h", "/h/.config/orq/config.json"},
+		{"/x", "/h", "/x/aurora/config.json"},
+		{"", "/h", "/h/.config/aurora/config.json"},
+		{"relative", "/h", "/h/.config/aurora/config.json"},
 		{"", "", ""},
 	}
 	for _, c := range cases {
@@ -129,7 +129,7 @@ func TestProjectConfig(t *testing.T) {
 	if err := os.MkdirAll(inside, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := ProjectConfig(inside); got != filepath.Join(root, ".orq", "config.json") {
+	if got := ProjectConfig(inside); got != filepath.Join(root, ".aurora", "config.json") {
 		t.Errorf("with .git directory: %q", got)
 	}
 
@@ -137,12 +137,12 @@ func TestProjectConfig(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(file, ".git"), []byte("gitdir: x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := ProjectConfig(file); got != filepath.Join(file, ".orq", "config.json") {
+	if got := ProjectConfig(file); got != filepath.Join(file, ".aurora", "config.json") {
 		t.Errorf("with .git file: %q", got)
 	}
 
 	bare := t.TempDir()
-	if got := ProjectConfig(bare); got != filepath.Join(bare, ".orq", "config.json") {
+	if got := ProjectConfig(bare); got != filepath.Join(bare, ".aurora", "config.json") {
 		t.Errorf("without .git: %q", got)
 	}
 }
@@ -307,9 +307,9 @@ func TestResolveUnknownPreset(t *testing.T) {
 		t.Errorf("argument: %v", err)
 	}
 
-	project := Config{Preset: "none", Path: "/p/.orq/config.json"}
+	project := Config{Preset: "none", Path: "/p/.aurora/config.json"}
 	_, err = Resolve("", nil, project, Config{})
-	if err == nil || !strings.Contains(err.Error(), "/p/.orq/config.json") {
+	if err == nil || !strings.Contains(err.Error(), "/p/.aurora/config.json") {
 		t.Errorf("project: %v", err)
 	}
 

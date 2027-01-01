@@ -1,17 +1,17 @@
-# orq
+# aurora
 
 [Português do Brasil](README.pt-BR.md)
 
 Orchestrator mode for Claude Code: one model plans and delegates to a team of specialists.
 
 ```bash
-orq                                                 # the team of the default preset, or the one from the config
-orq --preset cheap                                  # another built-in preset
-orq --oracle fable --executor claude-sonnet-5-5     # picks each role (all optional)
-orq fable haiku --resume <id>                       # shortcut: orchestrator and executor
-orq --executor haiku -c                             # the rest goes unchanged to claude
-orq --help                                          # shows the help
-orq --version                                       # shows the version
+aurora                                                 # the team of the default preset, or the one from the config
+aurora --preset cheap                                  # another built-in preset
+aurora --oracle fable --executor claude-sonnet-5-5     # picks each role (all optional)
+aurora fable haiku --resume <id>                       # shortcut: orchestrator and executor
+aurora --executor haiku -c                             # the rest goes unchanged to claude
+aurora --help                                          # shows the help
+aurora --version                                       # shows the version
 ```
 
 Models: `fable`, `opus`, `sonnet` and `haiku`. All options and both shortcuts also accept a full ID, such as `claude-opus-5-6`.
@@ -19,8 +19,8 @@ Models: `fable`, `opus`, `sonnet` and `haiku`. All options and both shortcuts al
 Inside a session:
 
 ```
-/orq haiku sonnet   turns the mode on or swaps executor and oracle
-/orq off            turns it off
+/aurora haiku sonnet   turns the mode on or swaps executor and oracle
+/aurora off            turns it off
 ```
 
 The orchestrator in use is the session's model; to switch it mid-session, use `/model`.
@@ -41,8 +41,8 @@ Explorer and oracle cannot edit files (`Edit`, `Write` and `NotebookEdit` are bl
 
 JSON, read with the standard library:
 
-- Global: `$XDG_CONFIG_HOME/orq/config.json`, or `~/.config/orq/config.json`.
-- Project: `.orq/config.json` at the root of the git repository, or in the current directory outside a repository.
+- Global: `$XDG_CONFIG_HOME/aurora/config.json`, or `~/.config/aurora/config.json`.
+- Project: `.aurora/config.json` at the root of the git repository, or in the current directory outside a repository.
 
 ```json
 {
@@ -66,35 +66,54 @@ Precedence, from highest to lowest: options, project, global, built-in. Merging 
 ## Installation
 
 ```bash
-git clone git@github.com:Diaszano/orq.git
-cd orq
+git clone git@github.com:Diaszano/aurora.git
+cd aurora
 claude plugin marketplace add "$PWD"
-claude plugin install orq@orq
-go build -o ~/.local/bin/orq ./cmd/orq
+claude plugin install aurora@aurora
+go build -o ~/.local/bin/aurora ./cmd/aurora
 ```
 
-The plugin brings the skill, the agents and the hook. The `orq` command in the terminal is the Go binary from the last step, because plugins do not create shell commands. It only works on macOS and Linux.
+The plugin brings the skill, the agents and the hook. The `aurora` command in the terminal is the Go binary from the last step, because plugins do not create shell commands. It only works on macOS and Linux.
 
-The plugin and the binary must be the same version, and `orq` must be in the `PATH`. Without it, the mode does not turn on.
+The plugin and the binary must be the same version, and `aurora` must be in the `PATH`. Without it, the mode does not turn on.
+
+## Coming from orq
+
+The project was called `orq` until 0.5.0. No old name works.
+
+Close the open Claude Code sessions first. Without the old binary, they lose the edit guard without any message. Then run these commands:
+
+```bash
+claude plugin uninstall orq@orq
+claude plugin marketplace remove orq
+rm -f ~/.local/bin/orq
+```
+
+Then:
+
+1. If you have a global config, move it before opening `aurora` for the first time: `mv ~/.config/orq ~/.config/aurora`. With `XDG_CONFIG_HOME` set, the folders are inside it. Without this, `aurora` opens with the `default` team and does not warn you.
+2. In each project with a config, rename `.orq/` to `.aurora/`.
+3. Follow the installation above, in a new clone. The old `orq` clone can then be deleted.
+4. Open a new session.
 
 ## How it works
 
-1. The `orq` command (`cmd/orq`) reads the options and the config, builds the team and opens `claude` with `--agents` (one agent per role, with the team's model and effort) and with `ORQ_TEAM` in the environment, a `role=model` list. The other arguments go through unchanged. The orchestrator's model goes in `--model` when it came from an option or the shortcut, and in `ANTHROPIC_MODEL` when it came from a preset or the config, so that a user's `--model` still wins. An `ANTHROPIC_MODEL` already exported in the shell loses to the preset's. `orq` is replaced by `claude` (exec), which keeps the terminal, the signals and the exit code.
-2. The hook calls `orq hook`, which reads the state of the session and injects the rules from the `SKILL.md` embedded in the binary. A normal `claude`, without `/orq` or `ORQ_TEAM`, gets no rules and no block. The state of each session is a file in `<user cache dir>/orq/sessions/<session id>.json`: `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux. Files older than 30 days are removed when a session starts. After editing `SKILL.md`, run `go build` again.
-   - `SessionStart`: with `ORQ_TEAM`, turns the mode on, also when resuming a session that had `/orq off`. It also hides `ORQ_TEAM` from the session's Bash, so a `claude` opened from inside does not inherit the mode. After compaction, it injects the rules again with the last `/orq` choice, also in a plain `claude` where `/orq` was used.
-   - `/orq` and `/orq off`: the hook records the choice. Invalid arguments change nothing.
-   - `PreToolUse`: blocks `Edit`, `Write` and `NotebookEdit` by the main session inside the project. These stay free: subagents, `.orq/`, Markdown in `docs/` (both at the root of the git repository or worktree that holds the file, or of the project outside git), and everything outside the project. If the hook fails, the edit goes through and the error is shown.
-3. The orchestrator delegates to `orq:explorer`, `orq:oracle`, `orq:designer` and `orq:executor`, each with the team's model.
+1. The `aurora` command (`cmd/aurora`) reads the options and the config, builds the team and opens `claude` with `--agents` (one agent per role, with the team's model and effort) and with `AURORA_TEAM` in the environment, a `role=model` list. The other arguments go through unchanged. The orchestrator's model goes in `--model` when it came from an option or the shortcut, and in `ANTHROPIC_MODEL` when it came from a preset or the config, so that a user's `--model` still wins. An `ANTHROPIC_MODEL` already exported in the shell loses to the preset's. `aurora` is replaced by `claude` (exec), which keeps the terminal, the signals and the exit code.
+2. The hook calls `aurora hook`, which reads the state of the session and injects the rules from the `SKILL.md` embedded in the binary. A normal `claude`, without `/aurora` or `AURORA_TEAM`, gets no rules and no block. The state of each session is a file in `<user cache dir>/aurora/sessions/<session id>.json`: `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux. Files older than 30 days are removed when a session starts. After editing `SKILL.md`, run `go build` again.
+   - `SessionStart`: with `AURORA_TEAM`, turns the mode on, also when resuming a session that had `/aurora off`. It also hides `AURORA_TEAM` from the session's Bash, so a `claude` opened from inside does not inherit the mode. After compaction, it injects the rules again with the last `/aurora` choice, also in a plain `claude` where `/aurora` was used.
+   - `/aurora` and `/aurora off`: the hook records the choice. Invalid arguments change nothing.
+   - `PreToolUse`: blocks `Edit`, `Write` and `NotebookEdit` by the main session inside the project. These stay free: subagents, `.aurora/`, Markdown in `docs/` (both at the root of the git repository or worktree that holds the file, or of the project outside git), and everything outside the project. If the hook fails, the edit goes through and the error is shown.
+3. The orchestrator delegates to `aurora:explorer`, `aurora:oracle`, `aurora:designer` and `aurora:executor`, each with the team's model.
 
 ## Limits
 
 - Options that disable hooks, such as `--safe-mode`, prevent the mode from turning on.
 - Bash and MCP tools that edit files can still change the project. Only `Edit`, `Write` and `NotebookEdit` are blocked.
 - In a session opened in a worktree, the main checkout counts as outside the project, so edits there are not blocked.
-- Without `orq` in the `PATH`, `/orq` is only an instruction. Nothing is recorded and nothing is blocked.
-- Update the plugin and the binary together, then open a new session. An old binary with the new plugin turns the mode on, but without the guard and without recording `/orq`.
-- `--agents` cannot be combined with `orq`: `orq` stops with an error, instead of discarding one of the two teams.
-- The config only applies when opening through `orq`.
+- Without `aurora` in the `PATH`, `/aurora` is only an instruction. Nothing is recorded and nothing is blocked.
+- Update the plugin and the binary together, then open a new session. An old binary with the new plugin turns the mode on, but without the guard and without recording `/aurora`.
+- `--agents` cannot be combined with `aurora`: `aurora` stops with an error, instead of discarding one of the two teams.
+- The config only applies when opening through `aurora`.
 
 ## Development
 
@@ -105,4 +124,4 @@ mise run ci                  # everything CI runs; spends no tokens
 mise run plugin-validate     # needs Claude Code
 ```
 
-The release writes the version to `plugin/.claude-plugin/plugin.json`. Claude Code reads the plugin directly from the clone folder, so there is no `plugin update` to run. To update both together: `git pull && go build -o ~/.local/bin/orq ./cmd/orq`, and open a new session.
+The release writes the version to `plugin/.claude-plugin/plugin.json`. Claude Code reads the plugin directly from the clone folder, so there is no `plugin update` to run. To update both together: `git pull && go build -o ~/.local/bin/aurora ./cmd/aurora`, and open a new session.
