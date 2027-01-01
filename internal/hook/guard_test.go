@@ -265,6 +265,87 @@ func TestGuardErrors(t *testing.T) {
 	}
 }
 
+func TestGuardToolName(t *testing.T) {
+	isolate(t)
+	if err := saveState("s1", state{On: true}); err != nil {
+		t.Fatal(err)
+	}
+	root := newRepo(t)
+	t.Setenv("CLAUDE_PROJECT_DIR", root)
+	if err := guard(event{SessionID: "s1", CWD: root, ToolName: "Read"}); err != nil {
+		t.Errorf("non-edit tool returned error: %v", err)
+	}
+}
+
+func TestGuardClaudeDirExempt(t *testing.T) {
+	isolate(t)
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveState("s1", state{On: true}); err != nil {
+		t.Fatal(err)
+	}
+	customDir := filepath.Join(t.TempDir(), "custom-claude")
+	tests := []struct {
+		name      string
+		file      string
+		home      string
+		configDir string
+		proj      string
+		blocked   bool
+	}{
+		{
+			name: "default claude plan",
+			file: filepath.Join(home, ".claude", "plans", "p.md"),
+			home: home,
+			proj: home,
+		},
+		{
+			name: "default claude project memory",
+			file: filepath.Join(home, ".claude", "projects", "x", "MEMORY.md"),
+			home: home,
+			proj: home,
+		},
+		{
+			name:    "default claude settings blocked",
+			file:    filepath.Join(home, ".claude", "settings.json"),
+			home:    home,
+			proj:    home,
+			blocked: true,
+		},
+		{
+			name:    "dotfiles file blocked",
+			file:    filepath.Join(home, ".bashrc"),
+			home:    home,
+			proj:    home,
+			blocked: true,
+		},
+		{
+			name:      "custom claude config dir",
+			file:      filepath.Join(customDir, "plans", "p.md"),
+			configDir: customDir,
+			proj:      customDir,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("HOME", tt.home)
+			t.Setenv("CLAUDE_CONFIG_DIR", tt.configDir)
+			t.Setenv("CLAUDE_PROJECT_DIR", tt.proj)
+			err := guard(event{
+				SessionID: "s1",
+				CWD:       tt.proj,
+				ToolName:  "Write",
+				ToolInput: toolInput{FilePath: tt.file},
+			})
+			if tt.blocked != errors.Is(err, ErrBlocked) || (!tt.blocked && err != nil) {
+				t.Errorf("error = %v, blocked expected %v", err, tt.blocked)
+			}
+		})
+	}
+}
+
 func TestGuardCaseInsensitive(t *testing.T) {
 	if !withinCase("/Users/Dev/App", "/users/dev/app/main.go", true) {
 		t.Error("expected case-insensitive path inside root to match")

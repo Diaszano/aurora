@@ -12,6 +12,7 @@ aurora fable haiku --resume <id>                       # shortcut: orchestrator 
 aurora --executor haiku -c                             # the rest goes unchanged to claude
 aurora --help                                          # shows the help
 aurora --version                                       # shows the version
+aurora template [pro|max|ultra]                        # prints a plan config template (JSONC)
 ```
 
 Models: `fable`, `opus`, `sonnet` and `haiku`. All options and both shortcuts also accept a full ID, such as `claude-opus-5-6`.
@@ -39,29 +40,49 @@ Explorer and oracle cannot edit files (`Edit`, `Write` and `NotebookEdit` are bl
 
 ## Configuration
 
-JSON, read with the standard library:
+JSON or JSONC (supports `//` line comments, `/* ... */` block comments and trailing commas), read with the standard library:
 
-- Global: `$XDG_CONFIG_HOME/aurora/config.json`, or `~/.config/aurora/config.json`.
-- Project: `.aurora/config.json` at the root of the git repository, or in the current directory outside a repository.
+- Global: `$XDG_CONFIG_HOME/aurora/config.jsonc` (or `.json`), or `~/.config/aurora/config.jsonc` (or `.json`).
+- Project: `.aurora/config.jsonc` (or `.json`) at the root of the git repository, or in the current directory outside a repository.
+- If both `config.json` and `config.jsonc` exist in the same folder, `aurora` stops with an error naming both files.
 
-```json
+```jsonc
 {
+  // Choose which preset runs when no --preset flag is passed.
   "preset": "default",
   "presets": {
     "default": {
       "oracle": { "model": "claude-opus-5-5", "effort": "high" },
-      "explorer": { "model": "haiku" }
-    }
-  }
+      "explorer": { "model": "haiku" },
+    },
+  },
 }
 ```
 
 Precedence, from highest to lowest: options, project, global, built-in. Merging is field by field. A preset you create takes anything it leaves out from the built-in `default`. Changing only the `model` drops the inherited `effort`, because the accepted effort depends on the model.
 
 - `model`: `fable`, `opus`, `sonnet`, `haiku`, or an ID starting with `claude-`.
-- `effort`: `low`, `medium`, `high`, `xhigh` or `max`. The orchestrator does not accept `effort`: use `/effort` in the session.
+- `effort`: `low`, `medium`, `high`, `xhigh`, `max`, or `none` (clears an inherited effort while keeping the same model). The orchestrator does not accept `effort`: use `/effort` in the session.
 - An unknown key, or an invalid role, preset, model or effort, is an error that shows the file path, and `claude` does not open. A missing file is not an error.
 - The project config can only pick models and effort; it does not load prompts or commands, so cloning an unknown repository runs nothing.
+
+### Plan templates
+
+Run `aurora template` to list ready-made JSONC templates tailored to Anthropic's paid plans (December 2026 limits and model availability), or print one straight to your config file:
+
+```bash
+aurora template pro > ~/.config/aurora/config.jsonc
+aurora template max > ~/.config/aurora/config.jsonc
+aurora template ultra > ~/.config/aurora/config.jsonc
+```
+
+| Plan | Price & limits | Included models | Template presets |
+|---|---|---|---|
+| `pro` | $20/mo; 1x 5-hour & weekly limits | `opus`, `sonnet`, `haiku` (`fable` not included) | `pro`, `pro-saver`, `pro-deep` |
+| `max` | $100/mo; 5x Pro 5-hour & weekly; `fable` 50% weekly cap | `fable`, `opus`, `sonnet`, `haiku` | `max`, `max-fable`, `max-saver` |
+| `ultra` | $200/mo; 10x Pro weekly, no 5-hour limit; `fable` 50% weekly cap | `fable`, `opus`, `sonnet`, `haiku` | `ultra`, `ultra-fable`, `ultra-fast` |
+
+The source files live in `templates/pro.jsonc`, `templates/max.jsonc` and `templates/ultra.jsonc` and are embedded in the binary.
 
 ## Installation
 

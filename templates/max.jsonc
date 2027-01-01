@@ -1,0 +1,39 @@
+// Aurora configuration template for Claude Max ($100/month).
+//
+// Plan profile (Anthropic, December 2026):
+// - Limits: 5x Pro rolling 5-hour session limit and 5x Pro weekly limit.
+// - Separate weekly cap for fable: up to 50% of weekly limits.
+// - Includes $100/month in API credits and all models: fable, opus, sonnet, haiku.
+//
+// Save to ~/.config/aurora/config.jsonc (global) or .aurora/config.jsonc (project).
+{
+  "preset": "max",
+  "presets": {
+    // Daily driver on Max: opus plans and reviews, sonnet implements, haiku explores.
+    "max": {
+      "orchestrator": { "model": "opus" },
+      "explorer": { "model": "haiku", "effort": "low" },
+      "oracle": { "model": "opus", "effort": "high" },
+      "designer": { "model": "sonnet", "effort": "medium" },
+      "executor": { "model": "sonnet", "effort": "medium" },
+    },
+
+    // Uses fable for oracle reviews and architecture while respecting the weekly fable cap.
+    "max-fable": {
+      "orchestrator": { "model": "opus" },
+      "explorer": { "model": "haiku", "effort": "medium" },
+      "oracle": { "model": "fable", "effort": "high" },
+      "designer": { "model": "sonnet", "effort": "medium" },
+      "executor": { "model": "sonnet", "effort": "medium" },
+    },
+
+    // Lower-burn mode when approaching the 5-hour or weekly cap.
+    "max-saver": {
+      "orchestrator": { "model": "sonnet" },
+      "explorer": { "model": "haiku", "effort": "low" },
+      "oracle": { "model": "opus", "effort": "medium" },
+      "designer": { "model": "sonnet", "effort": "low" },
+      "executor": { "model": "sonnet", "effort": "low" },
+    },
+  },
+}

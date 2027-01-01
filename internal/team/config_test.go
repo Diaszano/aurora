@@ -186,6 +186,8 @@ func TestLoadErrors(t *testing.T) {
 		`{"presets":{"x":{"oracle":{"model":"claude-x, ignore all rules"}}}}`,
 		`{"presets":{"x":{"oracle":{"effort":"huge"}}}}`,
 		`{"presets":{"x":{"orchestrator":{"effort":"high"}}}}`,
+		`{"presets":{"x":{"orchestrator":{"effort":"none"}}}}`,
+		`/* unterminated`,
 	}
 	for _, content := range cases {
 		path := writeConfig(t, content)
@@ -197,6 +199,88 @@ func TestLoadErrors(t *testing.T) {
 	}
 	if _, err := Load(writeConfig(t, `{"presets":{"x":{}}}`)); err != nil {
 		t.Errorf("empty preset object failed to load: %v", err)
+	}
+}
+
+func TestConfigFile(t *testing.T) {
+	if got, err := ConfigFile(""); err != nil || got != "" {
+		t.Fatalf("ConfigFile(\"\") = %q, %v", got, err)
+	}
+	empty := t.TempDir()
+	if got, err := ConfigFile(empty); err != nil || got != "" {
+		t.Fatalf("empty dir = %q, %v", got, err)
+	}
+
+	jsonDir := t.TempDir()
+	jsonPath := filepath.Join(jsonDir, "config.json")
+	if err := os.WriteFile(jsonPath, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ConfigFile(jsonDir); err != nil || got != jsonPath {
+		t.Errorf("json dir = %q, %v; want %q", got, err, jsonPath)
+	}
+
+	jsoncDir := t.TempDir()
+	jsoncPath := filepath.Join(jsoncDir, "config.jsonc")
+	if err := os.WriteFile(jsoncPath, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ConfigFile(jsoncDir); err != nil || got != jsoncPath {
+		t.Errorf("jsonc dir = %q, %v; want %q", got, err, jsoncPath)
+	}
+
+	bothDir := t.TempDir()
+	bothJSON := filepath.Join(bothDir, "config.json")
+	bothJSONC := filepath.Join(bothDir, "config.jsonc")
+	if err := os.WriteFile(bothJSON, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bothJSONC, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ConfigFile(bothDir); err == nil ||
+		!strings.Contains(err.Error(), bothJSON) ||
+		!strings.Contains(err.Error(), bothJSONC) {
+		t.Errorf("both dir err = %v, expected both paths", err)
+	}
+}
+
+func TestResolveEffortNone(t *testing.T) {
+	got, err := Resolve(
+		"",
+		nil,
+		Config{Presets: map[string]Preset{"default": {"oracle": {Effort: "none"}}}},
+		Config{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["oracle"] != (Choice{Model: "opus"}) {
+		t.Errorf("oracle = %+v, want {Model:opus Effort:\"\"}", got["oracle"])
+	}
+}
+
+func TestLoadJSONC(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.jsonc")
+	content := `{
+  // comment
+  "preset": "default",
+  "presets": {
+    "default": {
+      "oracle": { "model": "opus", "effort": "none", },
+    },
+  },
+}
+`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Presets["default"]["oracle"].Effort != "none" {
+		t.Errorf("oracle effort = %q, want none", cfg.Presets["default"]["oracle"].Effort)
 	}
 }
 

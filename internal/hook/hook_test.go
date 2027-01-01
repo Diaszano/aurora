@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Diaszano/aurora"
 )
 
 const teamValue = "explorer=haiku,oracle=opus,designer=sonnet,executor=haiku"
@@ -184,16 +186,25 @@ func TestStartWithoutCache(t *testing.T) {
 
 func TestStartEnvFile(t *testing.T) {
 	tests := []struct {
-		name    string
-		initial string
-		team    string
-		want    string
+		name       string
+		initial    string
+		team       string
+		unsetModel string
+		want       string
 	}{
 		{
 			name:    "with team",
 			initial: "export A=1\n",
 			team:    teamValue,
 			want:    "export A=1\nunset AURORA_TEAM\n",
+		},
+		{
+			name:       "with team and unset model",
+			initial:    "export A=1\n",
+			team:       teamValue,
+			unsetModel: "1",
+			want: "export A=1\nunset AURORA_TEAM\n" +
+				"unset ANTHROPIC_MODEL\nunset AURORA_UNSET_MODEL\n",
 		},
 		{
 			name:    "without trailing newline",
@@ -218,6 +229,7 @@ func TestStartEnvFile(t *testing.T) {
 			}
 			t.Setenv("CLAUDE_ENV_FILE", envFile)
 			t.Setenv("AURORA_TEAM", tt.team)
+			t.Setenv("AURORA_UNSET_MODEL", tt.unsetModel)
 			runInput(t, startup)
 			raw, err := os.ReadFile(envFile)
 			if err != nil {
@@ -227,6 +239,40 @@ func TestStartEnvFile(t *testing.T) {
 				t.Errorf("env file = %q, expected %q", raw, tt.want)
 			}
 		})
+	}
+}
+
+func TestVersionWarning(t *testing.T) {
+	writePluginJSON := func(t *testing.T, content string) string {
+		t.Helper()
+		root := t.TempDir()
+		dir := filepath.Join(root, ".claude-plugin")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		pluginPath := filepath.Join(dir, "plugin.json")
+		if err := os.WriteFile(pluginPath, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return root
+	}
+
+	isolate(t)
+	t.Setenv("AURORA_TEAM", teamValue)
+	t.Setenv("CLAUDE_PLUGIN_ROOT", writePluginJSON(t, `{"version":"`+aurora.Version()+`"}`))
+	if got := runInput(t, startup); strings.Contains(got, "Warning:") {
+		t.Errorf("matching version produced warning:\n%s", got)
+	}
+
+	t.Setenv("CLAUDE_PLUGIN_ROOT", writePluginJSON(t, `{"version":"9.9.9"}`))
+	got := runInput(t, startup)
+	if !strings.Contains(got, aurora.Version()) || !strings.Contains(got, "9.9.9") {
+		t.Errorf("mismatched version missing warning:\n%s", got)
+	}
+
+	t.Setenv("CLAUDE_PLUGIN_ROOT", writePluginJSON(t, `{`))
+	if got := runInput(t, startup); strings.Contains(got, "Warning:") {
+		t.Errorf("invalid plugin.json produced warning:\n%s", got)
 	}
 }
 
@@ -398,6 +444,18 @@ func TestCommand(t *testing.T) {
 			want:    state{On: true, Args: "haiku"},
 		},
 		{
+			name:    "mixed case model",
+			command: "aurora:aurora",
+			args:    "Haiku",
+			want:    state{On: true, Args: "haiku"},
+		},
+		{
+			name:    "uppercase two models",
+			command: "aurora:aurora",
+			args:    "SONNET OPUS",
+			want:    state{On: true, Args: "sonnet opus"},
+		},
+		{
 			name:    "spaces",
 			command: "aurora:aurora",
 			args:    "  haiku   opus ",
@@ -409,6 +467,12 @@ func TestCommand(t *testing.T) {
 		{name: "full ID", command: "aurora:aurora", args: "claude-opus-5-6"},
 		{name: "other command", command: "other:command", args: "haiku"},
 		{name: "off", prior: state{On: true, Args: "haiku"}, command: "aurora:aurora", args: "off"},
+		{
+			name:    "uppercase off",
+			prior:   state{On: true, Args: "haiku"},
+			command: "aurora:aurora",
+			args:    "OFF",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

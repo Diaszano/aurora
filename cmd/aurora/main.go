@@ -11,12 +11,14 @@ import (
 	"github.com/Diaszano/aurora"
 	"github.com/Diaszano/aurora/internal/hook"
 	"github.com/Diaszano/aurora/internal/launch"
+	"github.com/Diaszano/aurora/internal/team"
 )
 
 const usage = `aurora opens Claude Code in orchestrator mode.
 
 Usage:
   aurora [orchestrator [executor]] [options] [claude arguments]
+  aurora template [pro|max|ultra]
 
 Options:
   --preset <name>           the preset team: default or cheap, or one from the config (default: default)
@@ -31,7 +33,9 @@ Options:
 
 Models: fable, opus, sonnet and haiku. All also accept a full ID, such as claude-opus-5-6.
 
-Configuration: ~/.config/aurora/config.json (global) and .aurora/config.json at the root of the repository (project). Options win over the config.
+Configuration: ~/.config/aurora/config.jsonc (or .json) globally, and .aurora/config.jsonc (or .json) at the root of the repository. Options win over the config.
+
+Templates: run "aurora template" to see presets tailored to Claude Pro, Max, and Ultra plans.
 
 Examples:
   aurora --preset cheap
@@ -50,6 +54,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 				}
 				return 1
 			}
+			return 0
+		case "template":
+			if len(args) == 1 {
+				fmt.Fprint(stdout, team.TemplateSummary())
+				return 0
+			}
+			if len(args) > 2 {
+				fmt.Fprintln(stderr, "aurora: usage: aurora template [pro|max|ultra]")
+				return 2
+			}
+			tmpl, err := team.Template(args[1])
+			if err != nil {
+				fmt.Fprintln(stderr, "aurora:", err)
+				return 2
+			}
+			fmt.Fprint(stdout, tmpl)
 			return 0
 		case "--help", "-h":
 			fmt.Fprint(stdout, usage)

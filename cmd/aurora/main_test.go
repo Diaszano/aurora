@@ -95,6 +95,42 @@ func TestRunHookBlocked(t *testing.T) {
 	}
 }
 
+func TestRunTemplate(t *testing.T) {
+	var stdout, stderr strings.Builder
+	if code := run([]string{"template"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
+		t.Fatalf("template summary: code = %d, stderr = %q", code, stderr.String())
+	}
+	for _, want := range []string{"pro", "max", "ultra"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("summary missing %q: %q", want, stdout.String())
+		}
+	}
+
+	for _, plan := range []string{"pro", "max", "ultra"} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := run(
+			[]string{"template", plan},
+			strings.NewReader(""),
+			&stdout,
+			&stderr,
+		); code != 0 {
+			t.Errorf("template %s: code = %d, stderr = %q", plan, code, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), `"preset": "`+plan+`"`) {
+			t.Errorf("template %s missing preset header", plan)
+		}
+	}
+
+	for _, args := range [][]string{{"template", "free"}, {"template", "pro", "extra"}} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := run(args, strings.NewReader(""), &stdout, &stderr); code != 2 {
+			t.Errorf("%v: code = %d, want 2", args, code)
+		}
+	}
+}
+
 func TestHookCommand(t *testing.T) {
 	raw, err := os.ReadFile("../../plugin/hooks/hooks.json")
 	if err != nil {

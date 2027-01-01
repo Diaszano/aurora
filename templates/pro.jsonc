@@ -1,0 +1,40 @@
+// Aurora configuration template for Claude Pro ($20/month).
+//
+// Plan profile (Anthropic, December 2026):
+// - Limits: 1x rolling 5-hour session limit and 1x weekly limit (shared with Claude web/desktop).
+// - Included models: opus, sonnet, haiku.
+// - Fable is NOT included in the Pro subscription (requires extra paid usage credits),
+//   so none of the presets below use fable.
+//
+// Save to ~/.config/aurora/config.jsonc (global) or .aurora/config.jsonc (project).
+{
+  "preset": "pro",
+  "presets": {
+    // Balanced default for Pro: keeps opus strictly for high-value oracle decisions/reviews.
+    "pro": {
+      "orchestrator": { "model": "sonnet" },
+      "explorer": { "model": "haiku", "effort": "low" },
+      "oracle": { "model": "opus", "effort": "medium" },
+      "designer": { "model": "sonnet", "effort": "low" },
+      "executor": { "model": "sonnet", "effort": "low" },
+    },
+
+    // Stretch the 5-hour and weekly windows on routine work.
+    "pro-saver": {
+      "orchestrator": { "model": "sonnet" },
+      "explorer": { "model": "haiku", "effort": "low" },
+      "oracle": { "model": "sonnet", "effort": "medium" },
+      "designer": { "model": "haiku", "effort": "medium" },
+      "executor": { "model": "haiku", "effort": "medium" },
+    },
+
+    // Heavy design or hard debugging session; burns the 5-hour Pro window faster.
+    "pro-deep": {
+      "orchestrator": { "model": "opus" },
+      "explorer": { "model": "haiku", "effort": "low" },
+      "oracle": { "model": "opus", "effort": "high" },
+      "designer": { "model": "sonnet", "effort": "medium" },
+      "executor": { "model": "sonnet", "effort": "medium" },
+    },
+  },
+}

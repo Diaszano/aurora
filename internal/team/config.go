@@ -30,7 +30,10 @@ type Config struct {
 	Path    string            `json:"-"`
 }
 
-const defaultPreset = "default"
+const (
+	defaultPreset = "default"
+	effortNone    = "none"
+)
 
 var efforts = []string{"low", "medium", "high", "xhigh", "max"}
 
@@ -51,15 +54,24 @@ var builtin = map[string]Preset{
 	},
 }
 
-// GlobalConfig returns the user's config: under xdg if it is absolute, or under home/.config; empty without either.
-func GlobalConfig(xdg, home string) string {
+// GlobalConfigDir returns the user's aurora config directory, or empty without an absolute xdg or home.
+func GlobalConfigDir(xdg, home string) string {
 	if filepath.IsAbs(xdg) {
-		return filepath.Join(xdg, "aurora", "config.json")
+		return filepath.Join(xdg, "aurora")
 	}
 	if home == "" {
 		return ""
 	}
-	return filepath.Join(home, ".config", "aurora", "config.json")
+	return filepath.Join(home, ".config", "aurora")
+}
+
+// GlobalConfig returns the user's config: under xdg if it is absolute, or under home/.config; empty without either.
+func GlobalConfig(xdg, home string) string {
+	dir := GlobalConfigDir(xdg, home)
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "config.json")
 }
 
 // Root returns the root of the git repository that contains dir, or dir outside a repository.
@@ -74,12 +86,46 @@ func Root(dir string) string {
 	}
 }
 
-// ProjectConfig returns .aurora/config.json at the root of the git repository that contains dir, or in dir outside a repository.
-func ProjectConfig(dir string) string {
-	return filepath.Join(Root(dir), ".aurora", "config.json")
+// ProjectConfigDir returns .aurora at the root of the git repository that contains dir, or in dir outside a repository.
+func ProjectConfigDir(dir string) string {
+	return filepath.Join(Root(dir), ".aurora")
 }
 
-// Load reads and validates the config file; an empty path or a missing file returns an empty Config, without error.
+// ProjectConfig returns .aurora/config.json at the root of the git repository that contains dir, or in dir outside a repository.
+func ProjectConfig(dir string) string {
+	return filepath.Join(ProjectConfigDir(dir), "config.json")
+}
+
+// ConfigFile returns config.jsonc or config.json inside dir, empty if neither exists, or an error if both exist.
+func ConfigFile(dir string) (string, error) {
+	if dir == "" {
+		return "", nil
+	}
+	jsoncPath := filepath.Join(dir, "config.jsonc")
+	jsonPath := filepath.Join(dir, "config.json")
+	_, jsoncErr := os.Stat(jsoncPath)
+	if jsoncErr != nil && !errors.Is(jsoncErr, fs.ErrNotExist) {
+		return "", fmt.Errorf("%s: %w", jsoncPath, jsoncErr)
+	}
+	_, jsonErr := os.Stat(jsonPath)
+	if jsonErr != nil && !errors.Is(jsonErr, fs.ErrNotExist) {
+		return "", fmt.Errorf("%s: %w", jsonPath, jsonErr)
+	}
+	hasJSONC := jsoncErr == nil
+	hasJSON := jsonErr == nil
+	if hasJSONC && hasJSON {
+		return "", fmt.Errorf("both %s and %s exist; keep only one", jsoncPath, jsonPath)
+	}
+	if hasJSONC {
+		return jsoncPath, nil
+	}
+	if hasJSON {
+		return jsonPath, nil
+	}
+	return "", nil
+}
+
+// Load reads and validates a JSON or JSONC config file; an empty path or a missing file returns an empty Config, without error.
 func Load(path string) (Config, error) {
 	if path == "" {
 		return Config{}, nil
@@ -91,7 +137,11 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
-	trimmed := bytes.TrimSpace(data)
+	stripped, err := stripJSONC(data)
+	if err != nil {
+		return Config{}, fmt.Errorf("%s: invalid JSONC: %w", path, err)
+	}
+	trimmed := bytes.TrimSpace(stripped)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return Config{}, fmt.Errorf("%s: invalid JSON: expected an object", path)
 	}
@@ -142,11 +192,12 @@ func checkChoice(role string, choice Choice) error {
 	if role == Orchestrator {
 		return errors.New("orchestrator does not accept effort: use /effort in the session")
 	}
-	if !slices.Contains(efforts, choice.Effort) {
+	if choice.Effort != effortNone && !slices.Contains(efforts, choice.Effort) {
 		return fmt.Errorf(
-			"invalid effort %q (accepted: %s)",
+			"invalid effort %q (accepted: %s, %s)",
 			choice.Effort,
 			strings.Join(efforts, ", "),
+			effortNone,
 		)
 	}
 	return nil
@@ -192,7 +243,11 @@ func apply(dst, layer Preset) {
 		if choice.Model != "" && choice.Model != current.Model {
 			current = Choice{Model: choice.Model}
 		}
-		if choice.Effort != "" {
+		switch choice.Effort {
+		case "":
+		case effortNone:
+			current.Effort = ""
+		default:
 			current.Effort = choice.Effort
 		}
 		dst[role] = current

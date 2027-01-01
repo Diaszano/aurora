@@ -61,6 +61,9 @@ func TestStateSessionID(t *testing.T) {
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 		t.Errorf("invalid session IDs created %d files", len(entries))
 	}
+	if err := saveState("sess_123", state{On: true}); err != nil {
+		t.Errorf("underscore session ID rejected: %v", err)
+	}
 }
 
 func TestPruneStates(t *testing.T) {

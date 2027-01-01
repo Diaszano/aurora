@@ -16,6 +16,11 @@ var Skill string
 //go:embed plugin/agents/*.md
 var Agents embed.FS
 
+// Templates are the plan config templates, in templates.
+//
+//go:embed templates/*.jsonc
+var Templates embed.FS
+
 //go:embed plugin/.claude-plugin/plugin.json
 var manifest []byte
 
