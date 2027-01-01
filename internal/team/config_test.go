@@ -85,6 +85,41 @@ func TestGlobalConfig(t *testing.T) {
 	}
 }
 
+func TestRoot(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	inside := filepath.Join(repo, "a", "b")
+	if err := os.MkdirAll(inside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := Root(inside); got != repo {
+		t.Errorf("subfolder of a repository: %q, expected %q", got, repo)
+	}
+
+	worktree := t.TempDir()
+	if err := os.WriteFile(
+		filepath.Join(worktree, ".git"),
+		[]byte("gitdir: x"),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+	docs := filepath.Join(worktree, "docs")
+	if err := os.MkdirAll(docs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := Root(docs); got != worktree {
+		t.Errorf("worktree with a .git file: %q, expected %q", got, worktree)
+	}
+
+	bare := t.TempDir()
+	if got := Root(bare); got != bare {
+		t.Errorf("outside a repository: %q, expected %q", got, bare)
+	}
+}
+
 func TestProjectConfig(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, ".git"), 0o755); err != nil {

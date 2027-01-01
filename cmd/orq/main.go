@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -44,6 +45,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		case "hook":
 			if err := hook.Run(stdin, stdout, time.Now()); err != nil {
 				fmt.Fprintln(stderr, "orq:", err)
+				if errors.Is(err, hook.ErrBlocked) {
+					return 2
+				}
 				return 1
 			}
 			return 0

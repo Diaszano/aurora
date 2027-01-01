@@ -49,6 +49,8 @@ func Run(stdin io.Reader, stdout io.Writer, now time.Time) error {
 		return start(in, stdout, now)
 	case "UserPromptExpansion":
 		return command(in)
+	case "PreToolUse":
+		return guard(in)
 	}
 	return nil
 }

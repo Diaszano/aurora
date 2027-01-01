@@ -62,19 +62,21 @@ func GlobalConfig(xdg, home string) string {
 	return filepath.Join(home, ".config", "orq", "config.json")
 }
 
-// ProjectConfig returns .orq/config.json at the root of the git repository that contains dir, or in dir outside a repository.
-func ProjectConfig(dir string) string {
-	root := dir
+// Root returns the root of the git repository that contains dir, or dir outside a repository.
+func Root(dir string) string {
 	for d := dir; ; d = filepath.Dir(d) {
 		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
-			root = d
-			break
+			return d
 		}
 		if filepath.Dir(d) == d {
-			break
+			return dir
 		}
 	}
-	return filepath.Join(root, ".orq", "config.json")
+}
+
+// ProjectConfig returns .orq/config.json at the root of the git repository that contains dir, or in dir outside a repository.
+func ProjectConfig(dir string) string {
+	return filepath.Join(Root(dir), ".orq", "config.json")
 }
 
 // Load reads and validates the config file; an empty path or a missing file returns an empty Config, without error.

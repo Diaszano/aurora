@@ -1,0 +1,186 @@
+package hook
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func newRepo(t *testing.T) string {
+	t.Helper()
+	root := filepath.Join(t.TempDir(), "repo")
+	for _, dir := range []string{".git", "docs", "sub", ".worktrees/x/docs"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(
+		filepath.Join(root, "main.go"),
+		[]byte("package main\n"),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(
+		filepath.Join(root, ".worktrees", "x", ".git"),
+		[]byte("gitdir: x\n"),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../main.go", filepath.Join(root, "docs", "link.md")); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestGuard(t *testing.T) {
+	root := newRepo(t)
+	sibling := root + "-other"
+	if err := os.MkdirAll(sibling, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(root, link); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name    string
+		input   toolInput
+		cwd     string
+		project string
+		agentID string
+		off     bool
+		noState bool
+		blocked bool
+	}{
+		{name: "source file", input: toolInput{FilePath: root + "/main.go"}, blocked: true},
+		{name: "new folder", input: toolInput{FilePath: root + "/new/deep/file.go"}, blocked: true},
+		{name: "markdown at root", input: toolInput{FilePath: root + "/README.md"}, blocked: true},
+		{
+			name:    "script in docs",
+			input:   toolInput{FilePath: root + "/docs/script.sh"},
+			blocked: true,
+		},
+		{
+			name:    "markdown link to source",
+			input:   toolInput{FilePath: root + "/docs/link.md"},
+			blocked: true,
+		},
+		{
+			name:    "dot-dot path",
+			input:   toolInput{FilePath: root + "/docs/../main.go"},
+			blocked: true,
+		},
+		{name: "relative path", input: toolInput{FilePath: "main.go"}, cwd: root, blocked: true},
+		{name: "notebook", input: toolInput{NotebookPath: root + "/a.ipynb"}, blocked: true},
+		{
+			name:    "project in subfolder",
+			input:   toolInput{FilePath: root + "/main.go"},
+			project: root + "/sub",
+			blocked: true,
+		},
+		{
+			name:    "root through a symlink",
+			input:   toolInput{FilePath: root + "/main.go"},
+			project: link,
+			blocked: true,
+		},
+		{
+			name:    "worktree source",
+			input:   toolInput{FilePath: root + "/.worktrees/x/main.go"},
+			blocked: true,
+		},
+		{name: "plan in docs", input: toolInput{FilePath: root + "/docs/plan.md"}},
+		{name: "nested plan in docs", input: toolInput{FilePath: root + "/docs/a/b/plan.MD"}},
+		{name: "orq folder", input: toolInput{FilePath: root + "/.orq/deepwork/x.md"}},
+		{name: "worktree plan", input: toolInput{FilePath: root + "/.worktrees/x/docs/plan.md"}},
+		{name: "other folder", input: toolInput{FilePath: outside + "/a.go"}},
+		{name: "sibling with the same prefix", input: toolInput{FilePath: sibling + "/a.go"}},
+		{name: "subagent", input: toolInput{FilePath: root + "/main.go"}, agentID: "agent-1"},
+		{name: "mode off", input: toolInput{FilePath: root + "/main.go"}, off: true},
+		{name: "no state", input: toolInput{FilePath: root + "/main.go"}, noState: true},
+	}
+	for _, c := range tests {
+		t.Run(c.name, func(t *testing.T) {
+			isolate(t)
+			cwd, project := c.cwd, c.project
+			if cwd == "" {
+				cwd = root
+			}
+			if project == "" {
+				project = root
+			}
+			t.Setenv("CLAUDE_PROJECT_DIR", project)
+			if !c.noState {
+				if err := saveState("s1", state{On: !c.off}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := guard(event{SessionID: "s1", CWD: cwd, AgentID: c.agentID, ToolInput: c.input})
+			if !c.blocked {
+				if err != nil {
+					t.Errorf("error = %v, expected nil", err)
+				}
+				return
+			}
+			if !errors.Is(err, ErrBlocked) {
+				t.Fatalf("error = %v, expected ErrBlocked", err)
+			}
+			for _, s := range []string{"orq:executor", "orq:designer", "/orq off"} {
+				if !strings.Contains(err.Error(), s) {
+					t.Errorf("message does not contain %q: %v", s, err)
+				}
+			}
+		})
+	}
+}
+
+func TestGuardErrors(t *testing.T) {
+	root := newRepo(t)
+	tests := []struct {
+		name    string
+		session string
+		input   toolInput
+		corrupt bool
+	}{
+		{
+			name:    "corrupted state",
+			session: "s1",
+			input:   toolInput{FilePath: root + "/main.go"},
+			corrupt: true,
+		},
+		{
+			name:    "session ID with a path",
+			session: "../x",
+			input:   toolInput{FilePath: root + "/main.go"},
+		},
+		{name: "no file path", session: "s1"},
+	}
+	for _, c := range tests {
+		t.Run(c.name, func(t *testing.T) {
+			isolate(t)
+			t.Setenv("CLAUDE_PROJECT_DIR", root)
+			if err := saveState("s1", state{On: true}); err != nil {
+				t.Fatal(err)
+			}
+			if c.corrupt {
+				path, err := statePath("s1")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := guard(event{SessionID: c.session, CWD: root, ToolInput: c.input})
+			if err == nil || errors.Is(err, ErrBlocked) {
+				t.Errorf("error = %v, expected an error other than ErrBlocked", err)
+			}
+		})
+	}
+}
