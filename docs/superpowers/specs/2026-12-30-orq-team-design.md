@@ -43,7 +43,7 @@ Testados no Claude Code 2.1.352, em um diretório temporário:
 
 ## O time
 
-| Papel | Substitui | Função | `padrao` | `barato` |
+| Papel | Substitui | Função | `default` | `cheap` |
 |---|---|---|---|---|
 | orchestrator | — | planeja, delega, confere | opus | sonnet |
 | explorer | parte do `assistant` | busca no código e na documentação, sem editar | haiku | haiku |
@@ -54,7 +54,7 @@ Testados no Claude Code 2.1.352, em um diretório temporário:
 - `haiku` vai sem `effort` nos presets **[proposta]**.
 - Explorer e oracle têm `disallowedTools: Edit, Write, NotebookEdit`. Eles mantêm Bash, então isso é proteção contra engano, não um isolamento.
 - Os prompts são escritos para o `orq`, em inglês como os atuais. O oh-my-opencode-slim serve de inspiração, sem cópia de texto.
-- Os arquivos `plugin/agents/*.md` são a única fonte: o plugin os usa direto, e o binário os embute (`go:embed`) e só troca `model` e `effort`. Os valores do frontmatter são os do preset `padrao`, e um teste garante a igualdade.
+- Os arquivos `plugin/agents/*.md` são a única fonte: o plugin os usa direto, e o binário os embute (`go:embed`) e só troca `model` e `effort`. Os valores do frontmatter são os do preset `default`, e um teste garante a igualdade.
 
 ## Configuração
 
@@ -65,9 +65,9 @@ JSON, lido com a biblioteca padrão:
 
 ```json
 {
-  "preset": "padrao",
+  "preset": "default",
   "presets": {
-    "padrao": {
+    "default": {
       "oracle": { "model": "claude-opus-5-5", "effort": "high" },
       "explorer": { "model": "haiku" }
     }
@@ -75,7 +75,7 @@ JSON, lido com a biblioteca padrão:
 }
 ```
 
-Precedência, da maior para a menor: flags, projeto, global, embutido. A mescla é campo a campo. Um preset criado pelo usuário completa o que falta com o `padrao` embutido. Trocar só o `model` descarta o `effort` herdado, porque o esforço aceito depende do modelo.
+Precedência, da maior para a menor: flags, projeto, global, embutido. A mescla é campo a campo. Um preset criado pelo usuário completa o que falta com o `default` embutido. Trocar só o `model` descarta o `effort` herdado, porque o esforço aceito depende do modelo.
 
 - `model`: `fable`, `opus`, `sonnet`, `haiku` ou um ID que comece com `claude-`.
 - `effort`: `low`, `medium`, `high`, `xhigh` ou `max`. O orquestrador não aceita `effort`: use `/effort` na sessão.
@@ -85,8 +85,8 @@ Precedência, da maior para a menor: flags, projeto, global, embutido. A mescla 
 ## Linha de comando
 
 ```bash
-orq                                   # preset da config, ou padrao
-orq --preset barato
+orq                                   # preset da config, ou default
+orq --preset cheap
 orq --oracle fable --executor claude-sonnet-5-5
 orq fable haiku --resume <id>         # atalho atual: orquestrador e executor
 orq doctor
@@ -94,7 +94,7 @@ orq --help
 orq --version
 ```
 
-- Continuam valendo o atalho posicional, `--orquestrador`, `--executor`, a forma `--flag=valor`, o corte em `--` e o repasse intacto do resto. `--reviewer` vira sinônimo de `--oracle`. Novas: `--preset`, `--explorer`, `--oracle`, `--designer`.
+- Continuam valendo o atalho posicional, `--orchestrator`, `--executor`, a forma `--flag=valor`, o corte em `--` e o repasse intacto do resto. `--reviewer` vira sinônimo de `--oracle`. Novas: `--preset`, `--explorer`, `--oracle`, `--designer`.
 - `--executor` e as demais flags passam a aceitar ID completo; hoje isso é erro, e o teste muda.
 - Só como primeiro argumento, `doctor`, `hook`, `--help`, `-h`, `--version` e `-v` são do `orq`. A ajuda explica que `claude doctor` e `claude --help` continuam disponíveis.
 - O orquestrador escolhido por flag vai em `--model`; o que vem da config vai em `ANTHROPIC_MODEL`, para um `--model` do usuário vencer, como hoje.
@@ -117,7 +117,7 @@ O binário define `ORQ_TEAM`, uma lista `papel=modelo` separada por vírgulas, s
 - `/orq [executor] [oracle] | off` continua, e aceita só os quatro apelidos, porque o parâmetro `model` da ferramenta Agent não recebe ID completo.
 - Aberto pelo `orq`, o orquestrador **não** passa `model` ao delegar: quem define é o agente.
 - `/orq` só troca o que foi citado. `/orq haiku` muda o executor, e o oracle fica com o modelo do time; `/orq` sem argumentos liga o modo com o time original, sem trocas. Cada chamada substitui a anterior por inteiro. O estado guarda só as trocas, e o orquestrador passa `model` só para elas.
-- O time original é o montado pelo `orq` ou, em um `claude` comum, o dos agentes do plugin, com os valores do `padrao`.
+- O time original é o montado pelo `orq` ou, em um `claude` comum, o dos agentes do plugin, com os valores do `default`.
 - Para um `claude` aberto de dentro da sessão não herdar o modo nem o bloqueio, o `SessionStart` grava `unset ORQ_TEAM` em `$CLAUDE_ENV_FILE`. Isso ainda precisa ser testado; se não funcionar, continua como limite no README.
 - `session_id` é validado (`[A-Za-z0-9-]+`) antes de virar nome de arquivo. Estados com mais de 30 dias são apagados no `SessionStart`.
 - Os hooks do plugin saem com código 0, calados, quando o `orq` não está no `PATH`.
@@ -170,7 +170,7 @@ internal/hook/                    # eventos e estado da sessão
 internal/doctor/
 ```
 
-Com `plugin/` separado, a instalação deixa de copiar o código Go. Mensagens ao usuário, README e comentários continuam em português; prompts continuam em inglês.
+Com `plugin/` separado, a instalação deixa de copiar o código Go. Todo o código fica em inglês (identificadores, comentários, mensagens, `--help`, testes, presets e opções), assim como os prompts e o `README.md`. A documentação secundária fica em português do Brasil: `README.pt-BR.md` e `docs/superpowers/`.
 
 Do gocore: `envx` para o ambiente do hook. Os demais pacotes entram só onde encurtarem o código.
 
@@ -180,7 +180,7 @@ Copiar do gocore e adaptar: `mise.toml`, `hk.pkl`, `commitlint.config.mjs`, `vxc
 
 - `security` só com gitleaks: CodeQL e dependency review pedem licença paga em repositório privado.
 - `claude plugin validate` fica em uma task própria do mise, fora da task `ci`, para o CI não depender do Claude Code.
-- typos precisa ignorar o texto em português.
+- typos ignora só a documentação em português (`README.pt-BR.md` e `docs/`) e o `CHANGELOG.md`.
 - O release grava a versão em `plugin/.claude-plugin/plugin.json`; o badge de cobertura não entra.
 - **[proposta]** Criar a tag `v0.1.0` no commit atual da `main`, para os próximos releases seguirem em `0.x`. Sem ela, o primeiro sairia como `1.0.0`.
 
@@ -201,13 +201,15 @@ Passos no GitHub, nesta ordem e com confirmação do usuário em cada um:
 
 ## Entrega
 
-Cinco PRs empilhados com `gh-stack`, cada um utilizável sozinho:
+Cinco PRs planejados, com `gh-stack`, cada um utilizável sozinho:
 
 1. `chore/project-tooling`: ferramentas e workflows. O `source` do marketplace e os caminhos ainda são os atuais.
 2. `feat/go-session-hook`: `plugin/`, `internal/`, `orq hook` com `envx`, `--help` e `--version`, sem mudar o time. É `feat` para publicar uma versão, sem a qual o plugin instalado não atualizaria.
 3. `feat/specialist-team`: papéis, config, presets, `--agents` e novas regras.
 4. `feat/edit-guard`: estado da sessão, `/orq off` e bloqueio de edição.
 5. `feat/deepwork-doctor`: deepwork e doctor.
+
+Entre o 3 e o 4 entrou `refactor/english-codebase`, pedido pelo usuário em 2027-01-01: código e `README.md` em inglês, sem nomes antigos como sinônimos (`padrao` → `default`, `barato` → `cheap`, `--orquestrador` → `--orchestrator`).
 
 A partir do PR 2, plugin e binário precisam ser atualizados juntos: um plugin novo com um binário antigo faria `orq hook` abrir o `claude`. Para isso não virar recursão, o comando em `hooks.json` primeiro checa, no shell, se `ORQ_HOOK` já existe e, se existir, para; só então roda `ORQ_HOOK=1 orq hook`. O `timeout` continua em 5 segundos, e o README traz os dois comandos de atualização juntos.
 
