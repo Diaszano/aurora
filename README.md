@@ -1,26 +1,65 @@
 # orq
 
-Modo orquestrador para o Claude Code: um modelo pensa e delega, outro põe a mão na massa e outro revisa.
+Modo orquestrador para o Claude Code: um modelo planeja e delega a um time de especialistas.
 
 ```bash
-orq                                                            # opus pensa, sonnet executa, opus revisa
-orq --orquestrador sonnet --executor haiku --reviewer sonnet   # escolhe cada papel (todos opcionais)
-orq fable haiku                                                # atalho: orquestrador e executor
-orq --executor haiku --resume <id>                             # o resto vai intacto para o claude
-orq --help                                                     # mostra a ajuda
-orq --version                                                  # mostra a versão
+orq                                                 # time do preset padrao, ou o da config
+orq --preset barato                                 # outro preset embutido
+orq --oracle fable --executor claude-sonnet-5-5     # escolhe cada papel (todos opcionais)
+orq fable haiku --resume <id>                       # atalho: orquestrador e executor
+orq --executor haiku -c                             # o resto vai intacto para o claude
+orq --help                                          # mostra a ajuda
+orq --version                                       # mostra a versão
 ```
 
-Modelos: `fable`, `opus`, `sonnet` e `haiku`. O orquestrador também aceita o ID completo, como `claude-opus-5-6`.
+Modelos: `fable`, `opus`, `sonnet` e `haiku`. Todas as opções e os dois atalhos também aceitam o ID completo, como `claude-opus-5-6`.
 
 Dentro de uma sessão:
 
 ```
-/orq haiku sonnet   liga o modo ou troca executor e reviewer
+/orq haiku sonnet   liga o modo ou troca executor e oracle
 /orq off            desliga
 ```
 
 O orquestrador em uso é o modelo da sessão; para trocá-lo no meio, use `/model`.
+
+## O time
+
+| Papel | Função | `padrao` | `barato` |
+|---|---|---|---|
+| orchestrator | planeja, delega, confere | opus | sonnet |
+| explorer | busca no código e na documentação, sem editar | haiku | haiku |
+| oracle | arquitetura, debug difícil e review, sem editar | opus, high | opus, medium |
+| designer | UI e UX, com implementação | sonnet, medium | haiku |
+| executor | implementação, tarefas mecânicas e testes | sonnet, medium | haiku |
+
+Explorer e oracle não podem editar arquivos (`Edit`, `Write` e `NotebookEdit` ficam bloqueados para eles). Eles mantêm o Bash, então isso protege contra engano, não é um isolamento.
+
+## Configuração
+
+JSON, lido com a biblioteca padrão:
+
+- Global: `$XDG_CONFIG_HOME/orq/config.json`, ou `~/.config/orq/config.json`.
+- Projeto: `.orq/config.json` na raiz do repositório git, ou no diretório atual fora de um repositório.
+
+```json
+{
+  "preset": "padrao",
+  "presets": {
+    "padrao": {
+      "oracle": { "model": "claude-opus-5-5", "effort": "high" },
+      "explorer": { "model": "haiku" }
+    }
+  }
+}
+```
+
+Precedência, da maior para a menor: opções, projeto, global, embutido. A mescla é campo a campo. Um preset criado pelo usuário completa o que falta com o `padrao` embutido. Trocar só o `model` descarta o `effort` herdado, porque o esforço aceito depende do modelo.
+
+- `model`: `fable`, `opus`, `sonnet`, `haiku` ou um ID que comece com `claude-`.
+- `effort`: `low`, `medium`, `high`, `xhigh` ou `max`. O orquestrador não aceita `effort`: use `/effort` na sessão.
+- Chave desconhecida, papel, preset, modelo ou esforço inválido é erro com o caminho do arquivo, e o `claude` não abre. Arquivo ausente não é erro.
+- A config do projeto só escolhe modelos e esforço; não carrega prompts nem comandos, então clonar um repositório desconhecido não executa nada.
 
 ## Instalação
 
@@ -38,16 +77,18 @@ O plugin e o binário precisam ser da mesma versão, e o `orq` precisa estar no 
 
 ## Como funciona
 
-1. O comando `orq` (`cmd/orq`) separa os modelos, define `ORQ_EXECUTOR` e `ORQ_REVIEWER` e abre o `claude` com os outros argumentos intactos. Sem orquestrador escolhido, o modelo vai em `ANTHROPIC_MODEL`, para que subcomandos e um `--model` do usuário continuem funcionando. O `orq` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
-2. O hook chama `orq hook`, que lê as variáveis e injeta as regras do `SKILL.md` embutido no binário. Sem elas, não faz nada: o `claude` normal não muda. Depois de editar o `SKILL.md`, refaça o `go build`.
-3. O orquestrador delega para `orq:executor`, `orq:reviewer` e `orq:assistant`, passando o modelo escolhido.
+1. O comando `orq` (`cmd/orq`) lê as opções e a config, monta o time e abre o `claude` com `--agents` (um agente por papel, com o modelo e o esforço do time) e com `ORQ_TEAM` no ambiente, uma lista `papel=modelo`. Os outros argumentos vão intactos. O modelo do orquestrador vai em `--model` quando veio de uma opção ou do atalho, e em `ANTHROPIC_MODEL` quando veio de um preset ou da config, para que um `--model` do usuário continue vencendo. Um `ANTHROPIC_MODEL` já exportado no shell perde para o do preset. O `orq` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
+2. O hook chama `orq hook`, que lê `ORQ_TEAM` e injeta as regras do `SKILL.md` embutido no binário. Sem a variável, não faz nada: o `claude` normal não muda. Depois de editar o `SKILL.md`, refaça o `go build`.
+3. O orquestrador delega para `orq:explorer`, `orq:oracle`, `orq:designer` e `orq:executor`, cada um com o modelo do time.
 
 ## Limites
 
 - "O orquestrador não edita arquivos" é uma instrução, não um bloqueio técnico.
 - Opções que desligam hooks, como `--safe-mode`, impedem o modo de ligar.
 - Um `claude` aberto de dentro de uma sessão `orq` herda o modo.
-- Um plugin novo com um binário anterior a esta versão abre um `claude` extra no início de cada sessão do `orq`, por até 5 segundos, e pode gastar tokens. Resolve-se com o `go build`.
+- Plugin e binário de versões diferentes deixam o modo desligado, porque a variável mudou de nome. Resolve-se com o `go build`.
+- `--agents` não pode ser combinado com o `orq`: o `orq` para com erro, em vez de descartar um dos dois times.
+- A config só vale ao abrir pelo `orq`.
 
 ## Desenvolvimento
 

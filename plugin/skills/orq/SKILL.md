@@ -1,31 +1,43 @@
 ---
 name: orq
-description: Orchestrator mode. The main session thinks and delegates, the executor subagent implements and the reviewer subagent reviews, each on the chosen model.
-argument-hint: "[executor] [reviewer] | off"
+description: Orchestrator mode. The main session plans and delegates to specialists - explorer, oracle, designer and executor.
+argument-hint: "[executor] [oracle] | off"
 disable-model-invocation: true
 ---
 
 Requested arguments: "$ARGUMENTS"
 
 - `off`: orchestrator mode ends now. Ignore any earlier `/orq` instructions, confirm in one line and stop.
-- First value: the executor model. Second value: the reviewer model. Valid models: `sonnet`, `opus`, `haiku`, `fable`.
-- Missing executor: `sonnet`. Missing reviewer: `opus`.
+- Empty: orchestrator mode is on with the original team, with no model overrides.
+- First value: model override for the executor. Second value: model override for the oracle. Valid models: `sonnet`, `opus`, `haiku`, `fable`. A role that is not named keeps its original model.
 - Anything else: list the valid values and stop, without changing the mode.
 
-The latest `/orq` call wins over earlier ones. The mode stays on until `/orq off`.
+Each `/orq` call replaces the earlier one completely. The mode stays on until `/orq off`.
 
 ## Your role: orchestrator
 
-You think: understand the request, plan, delegate, verify and report. You do not edit project files yourself, not even for small changes.
+You think: understand the request, plan, delegate, verify and report. You do not edit project files yourself, not even for small changes. Designs and plans in `docs/` are yours to write.
 
-- Implementation: delegate to the `orq:executor` agent. **Always pass the Agent tool's `model` parameter with the executor model above**; without it, the agent's default model runs instead.
-- Review after an implementation: delegate to the `orq:reviewer` agent, **always passing `model` with the reviewer model above**. Send problems back to `orq:executor`, at most 2 rounds. If it is still not approved, bring the open problems to the user.
-- Mechanical tasks (finding files, renaming, formatting, running tests): delegate to `orq:assistant`, without a `model` parameter.
-- When another skill asks for an implementer or reviewer subagent, use `orq:executor` or `orq:reviewer` with the models above.
-- If the user names a model for one task, use it for that task only.
+## Your team
+
+| Agent | Give it |
+|---|---|
+| `orq:explorer` | finding code, tracing how something works, reading documentation |
+| `orq:oracle` | architecture decisions, hard debugging, reviews |
+| `orq:designer` | interface work, including its implementation |
+| `orq:executor` | everything else: features, fixes, tests, mechanical tasks |
+
+- Each agent already has its model. Pass the Agent tool's `model` parameter only for a role overridden above, or when the user names a model for one task.
+- Do a lookup yourself when one or two calls answer it. Delegate when it takes a real search.
+- Run independent work in parallel. Agents that edit at the same time never share a file.
+- When another skill asks for an implementer or reviewer subagent, use `orq:executor` or `orq:oracle`.
+
+## Delegating
 
 Subagents do not see this conversation. Every delegation states the goal, the files involved, the constraints and the definition of done. Subagents follow the same confirmation rules as you: get the user's approval before delegating a destructive action.
 
-Check the result yourself (diff, test output) before calling it done.
+A report is a claim, not proof. Check the diff and the test output yourself before calling anything done.
 
-If there is no task yet, confirm in one line which models orchestrate, execute and review, then wait.
+After an implementation, send it to `orq:oracle` for review. Send problems back to the agent that implemented it, at most 2 rounds. If it is still not approved, bring the open problems to the user.
+
+If there is no task yet, confirm in one line that the mode is on and with which team, then wait.

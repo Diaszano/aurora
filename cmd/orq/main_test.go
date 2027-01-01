@@ -18,6 +18,7 @@ func TestRunOwnCommands(t *testing.T) {
 		want string
 	}{
 		{"--help", "claude --help"},
+		{"--help", "--preset"},
 		{"-h", "claude --help"},
 		{"--version", "orq " + orq.Version() + "\n"},
 		{"-v", "orq " + orq.Version() + "\n"},
@@ -34,6 +35,9 @@ func TestRunOwnCommands(t *testing.T) {
 }
 
 func TestRunPassesThrough(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Chdir(t.TempDir())
 	t.Setenv("PATH", t.TempDir())
 	for _, args := range [][]string{nil, {"-p", "--version"}, {"-p", "--help"}, {"-p", "hook"}} {
 		var stdout, stderr strings.Builder
@@ -78,27 +82,22 @@ func TestHookCommand(t *testing.T) {
 	}
 	empty := t.TempDir()
 
+	const team = "ORQ_TEAM=explorer=haiku,oracle=opus,designer=sonnet,executor=haiku"
 	tests := []struct {
-		name     string
-		path     string
-		executor string
-		hook     string
-		want     string
+		name string
+		path string
+		env  []string
+		want string
 	}{
-		{"sessão do orq", fake, "haiku", "", "1 hook\n"},
-		{"claude comum", fake, "", "", ""},
-		{"sem orq no PATH", empty, "haiku", "", ""},
-		{"já dentro do hook", fake, "haiku", "1", ""},
+		{"sessão do orq", fake, []string{team}, "1 hook\n"},
+		{"claude comum", fake, nil, ""},
+		{"só ORQ_EXECUTOR não liga", fake, []string{"ORQ_EXECUTOR=haiku"}, ""},
+		{"sem orq no PATH", empty, []string{team}, ""},
+		{"já dentro do hook", fake, []string{team, "ORQ_HOOK=1"}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			env := []string{"PATH=" + tt.path}
-			if tt.executor != "" {
-				env = append(env, "ORQ_EXECUTOR="+tt.executor)
-			}
-			if tt.hook != "" {
-				env = append(env, "ORQ_HOOK="+tt.hook)
-			}
+			env := append([]string{"PATH=" + tt.path}, tt.env...)
 			cmd := exec.Command("/bin/sh", "-c", command)
 			cmd.Env = env
 			out, err := cmd.Output()

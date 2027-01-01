@@ -2,91 +2,86 @@ package hook
 
 import (
 	"bytes"
-	"os"
 	"strings"
 	"testing"
 )
 
+const teamValue = "explorer=haiku,oracle=opus,designer=sonnet,executor=haiku"
+
 func TestRun(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		executor string
-		reviewer string
-		want     string
-		golden   string
+		name  string
+		input string
+		value string
+		want  []string
 	}{
 		{
-			name:     "abre",
-			input:    `{"hook_event_name":"SessionStart","source":"startup"}`,
-			executor: "haiku",
-			reviewer: "sonnet",
-			golden:   "testdata/startup.txt",
+			name:  "abre",
+			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
+			value: teamValue,
+			want:  []string{teamValue, `Requested arguments: ""`, "replaces any earlier"},
 		},
 		{
-			name:     "retoma",
-			input:    `{"hook_event_name":"SessionStart","source":"resume"}`,
-			executor: "haiku",
-			reviewer: "sonnet",
-			golden:   "testdata/startup.txt",
+			name:  "retoma",
+			input: `{"hook_event_name":"SessionStart","source":"resume"}`,
+			value: teamValue,
+			want:  []string{teamValue, `Requested arguments: ""`, "replaces any earlier"},
 		},
 		{
-			name:     "compacta",
-			input:    `{"hook_event_name":"SessionStart","source":"compact"}`,
-			executor: "haiku",
-			reviewer: "sonnet",
-			golden:   "testdata/compact.txt",
+			name:  "limpa",
+			input: `{"hook_event_name":"SessionStart","source":"clear"}`,
+			value: teamValue,
+			want:  []string{teamValue, `Requested arguments: ""`, "replaces any earlier"},
 		},
 		{
-			name:     "reviewer ausente",
-			input:    `{"hook_event_name":"SessionStart","source":"startup"}`,
-			executor: "haiku",
-			want:     `Requested arguments: "haiku opus"`,
+			name:  "compacta",
+			input: `{"hook_event_name":"SessionStart","source":"compact"}`,
+			value: teamValue,
+			want:  []string{teamValue, "later choice wins"},
 		},
 		{
-			name:  "sem orq",
+			name:  "ORQ_TEAM ausente",
 			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
 		},
 		{
-			name:     "modelo inválido",
-			input:    `{"hook_event_name":"SessionStart","source":"startup"}`,
-			executor: "gpt",
-			reviewer: "sonnet",
+			name:  "oracle sozinho",
+			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
+			value: "oracle=opus",
 		},
 		{
-			name:     "outro evento",
-			input:    `{"hook_event_name":"PreToolUse"}`,
-			executor: "haiku",
-			reviewer: "sonnet",
+			name:  "modelo inválido",
+			input: `{"hook_event_name":"SessionStart","source":"startup"}`,
+			value: "explorer=gpt,oracle=opus,designer=sonnet,executor=haiku",
+		},
+		{
+			name:  "outro evento",
+			input: `{"hook_event_name":"PreToolUse"}`,
+			value: teamValue,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("ORQ_EXECUTOR", tt.executor)
-			t.Setenv("ORQ_REVIEWER", tt.reviewer)
+			t.Setenv("ORQ_TEAM", tt.value)
 			var stdout bytes.Buffer
 			if err := Run(strings.NewReader(tt.input), &stdout); err != nil {
 				t.Fatalf("erro = %v", err)
 			}
 			got := stdout.String()
-			if tt.golden != "" {
-				want, err := os.ReadFile(tt.golden)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if got != string(want) {
-					t.Errorf("saída difere de %s:\n%s", tt.golden, got)
-				}
-				return
-			}
-			if tt.want == "" {
+			if len(tt.want) == 0 {
 				if got != "" {
 					t.Errorf("saída = %q, esperada vazia", got)
 				}
 				return
 			}
-			if !strings.Contains(got, tt.want) {
-				t.Errorf("saída não contém %q:\n%s", tt.want, got)
+			for _, s := range tt.want {
+				if !strings.Contains(got, s) {
+					t.Errorf("saída não contém %q:\n%s", s, got)
+				}
+			}
+			for _, s := range []string{"argument-hint", "$ARGUMENTS"} {
+				if strings.Contains(got, s) {
+					t.Errorf("saída contém %q:\n%s", s, got)
+				}
 			}
 		})
 	}

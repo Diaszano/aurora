@@ -2,15 +2,19 @@
 package orq
 
 import (
+	"embed"
 	"encoding/json"
-
-	_ "embed"
 )
 
 // Skill é o SKILL.md do plugin, com as regras que o hook injeta na sessão.
 //
 //go:embed plugin/skills/orq/SKILL.md
 var Skill string
+
+// Agents são os arquivos de agente do plugin, em plugin/agents.
+//
+//go:embed plugin/agents/*.md
+var Agents embed.FS
 
 //go:embed plugin/.claude-plugin/plugin.json
 var manifest []byte

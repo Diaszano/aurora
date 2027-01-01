@@ -5,7 +5,7 @@
     {
       "name": "orq",
       "source": "./plugin",
-      "description": "Modo orquestrador para o Claude Code: um modelo pensa e delega, outro executa e outro revisa."
+      "description": "Modo orquestrador para o Claude Code: um modelo planeja e delega a um time de especialistas."
     }
   ]
 }
