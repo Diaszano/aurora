@@ -163,12 +163,7 @@ func TestStartWithoutCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("ORQ_TEAM", teamValue)
-	got := runInput(t, startup)
-	for _, want := range []string{"edit guard is off", `Requested arguments: ""`} {
-		if !strings.Contains(got, want) {
-			t.Errorf("output does not contain %q:\n%s", want, got)
-		}
-	}
+	assertOrder(t, runInput(t, startup), teamValue, "edit guard is off", `Requested arguments: ""`)
 }
 
 func TestStartEnvFile(t *testing.T) {
@@ -277,14 +272,79 @@ func TestCompactUnreadableState(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("ORQ_TEAM", teamValue)
-	if got := runInput(t, compact); !strings.Contains(got, "edit guard is off") {
-		t.Errorf("output does not warn that the edit guard is off:\n%s", got)
-	}
+	assertOrder(t, runInput(t, compact), teamValue, "edit guard is off", `Requested arguments: ""`)
 
 	t.Setenv("ORQ_TEAM", "")
 	var stdout bytes.Buffer
 	if err := Run(strings.NewReader(compact), &stdout, testNow); err == nil {
 		t.Error("expected an error without ORQ_TEAM")
+	}
+}
+
+func assertOrder(t *testing.T, got string, parts ...string) {
+	t.Helper()
+	last := -1
+	for _, part := range parts {
+		i := strings.Index(got, part)
+		if i <= last {
+			t.Errorf("%q is missing or out of order in:\n%s", part, got)
+			return
+		}
+		last = i
+	}
+}
+
+func TestStartCreatesEnvFile(t *testing.T) {
+	isolate(t)
+	envFile := filepath.Join(t.TempDir(), "env")
+	t.Setenv("CLAUDE_ENV_FILE", envFile)
+	t.Setenv("ORQ_TEAM", teamValue)
+	runInput(t, startup)
+	raw, err := os.ReadFile(envFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != "unset ORQ_TEAM\n" {
+		t.Errorf("env file = %q, expected %q", raw, "unset ORQ_TEAM\n")
+	}
+}
+
+func commandEvent(t *testing.T, name, args string) string {
+	t.Helper()
+	raw, err := json.Marshal(map[string]string{
+		"hook_event_name": "UserPromptExpansion",
+		"session_id":      "s1",
+		"command_name":    name,
+		"command_args":    args,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func TestCommandInvalidKeepsState(t *testing.T) {
+	for _, args := range []string{"gpt", "haiku opus sonnet", "haiku off", "claude-opus-5-6", "off off"} {
+		t.Run(args, func(t *testing.T) {
+			isolate(t)
+			prior := state{On: true, Args: "haiku"}
+			if err := saveState("s1", prior); err != nil {
+				t.Fatal(err)
+			}
+			runInput(t, commandEvent(t, "orq:orq", args))
+			got, found, err := loadState("s1")
+			if err != nil || !found || got != prior {
+				t.Errorf("state = %+v, %v, %v; want %+v unchanged", got, found, err, prior)
+			}
+		})
+	}
+}
+
+func TestCommandInvalidWithoutState(t *testing.T) {
+	isolate(t)
+	runInput(t, commandEvent(t, "orq:orq", "gpt"))
+	if _, found, err := loadState("s1"); found || err != nil {
+		t.Errorf("found = %v, err = %v; want no state file", found, err)
 	}
 }
 

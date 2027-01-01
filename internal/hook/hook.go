@@ -77,9 +77,10 @@ func start(in event, stdout io.Writer, now time.Time) error {
 	s := state{On: true}
 	opening := fmt.Sprintf(startOpening, value)
 	if in.Source == "compact" {
+		opening = fmt.Sprintf(compactOpening, value)
 		prev, found, err := loadState(in.SessionID)
 		if err != nil {
-			return inject(stdout, fmt.Sprintf(offOpening, err), "")
+			return inject(stdout, withWarning(opening, err), "")
 		}
 		if found && !prev.On {
 			return nil
@@ -87,10 +88,9 @@ func start(in event, stdout io.Writer, now time.Time) error {
 		if found {
 			s = prev
 		}
-		opening = fmt.Sprintf(compactOpening, value)
 	}
 	if err := saveState(in.SessionID, s); err != nil {
-		return inject(stdout, fmt.Sprintf(offOpening, err), "")
+		return inject(stdout, withWarning(opening, err), s.Args)
 	}
 	return inject(stdout, opening, s.Args)
 }
@@ -100,13 +100,19 @@ func command(in event) error {
 		return nil
 	}
 	args := strings.Fields(in.CommandArgs)
-	s := state{}
-	if len(args) == 0 {
-		s.On = true
-	} else if len(args) <= 2 && allAliases(args) {
-		s = state{On: true, Args: strings.Join(args, " ")}
+	switch {
+	case len(args) == 1 && args[0] == "off":
+		return saveState(in.SessionID, state{})
+	case len(args) == 0:
+		return saveState(in.SessionID, state{On: true})
+	case len(args) <= 2 && allAliases(args):
+		return saveState(in.SessionID, state{On: true, Args: strings.Join(args, " ")})
 	}
-	return saveState(in.SessionID, s)
+	return nil
+}
+
+func withWarning(opening string, err error) string {
+	return opening + "\n" + fmt.Sprintf(offOpening, err)
 }
 
 func allAliases(args []string) bool {
@@ -123,7 +129,7 @@ func unsetTeam() {
 	if err != nil || path == "" {
 		return
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
 	if err != nil {
 		return
 	}
