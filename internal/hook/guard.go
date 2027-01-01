@@ -3,6 +3,7 @@ package hook
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -48,30 +49,34 @@ func guard(in event) error {
 	if projectDir == "" {
 		projectDir = in.CWD
 	}
-	project, err := resolve(projectDir)
+	resolved, err := resolve(projectDir)
 	if err != nil {
 		return err
 	}
+	root := team.Root(resolved)
 	file, err := resolve(path)
 	if err != nil {
 		return err
 	}
-	if !within(team.Root(project), file) || exempt(file) {
+	if !within(root, file) || exempt(file, root) {
 		return nil
 	}
 	return ErrBlocked
 }
 
-func exempt(file string) bool {
-	rel, err := filepath.Rel(team.Root(filepath.Dir(file)), file)
-	if err != nil {
-		return false
+func exempt(file, root string) bool {
+	for _, base := range []string{team.Root(filepath.Dir(file)), root} {
+		rel, err := filepath.Rel(base, file)
+		if err != nil {
+			continue
+		}
+		top, _, nested := strings.Cut(rel, string(filepath.Separator))
+		if nested &&
+			(top == ".orq" || (top == "docs" && strings.EqualFold(filepath.Ext(file), ".md"))) {
+			return true
+		}
 	}
-	top, _, nested := strings.Cut(rel, string(filepath.Separator))
-	if !nested {
-		return false
-	}
-	return top == ".orq" || (top == "docs" && strings.EqualFold(filepath.Ext(file), ".md"))
+	return false
 }
 
 func within(root, path string) bool {
@@ -90,8 +95,17 @@ func resolve(path string) (string, error) {
 		if err == nil {
 			return filepath.Join(resolved, rest), nil
 		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		if target, linkErr := os.Readlink(existing); linkErr == nil {
+			if !filepath.IsAbs(target) {
+				target = filepath.Join(filepath.Dir(existing), target)
+			}
+			return resolve(filepath.Join(target, rest))
+		}
 		parent := filepath.Dir(existing)
-		if !errors.Is(err, fs.ErrNotExist) || parent == existing {
+		if parent == existing {
 			return "", err
 		}
 		rest = filepath.Join(filepath.Base(existing), rest)

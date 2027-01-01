@@ -33,6 +33,12 @@ func newRepo(t *testing.T) string {
 	if err := os.Symlink("../main.go", filepath.Join(root, "docs", "link.md")); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Symlink("../new.go", filepath.Join(root, "docs", "new.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("loop.md", filepath.Join(root, "docs", "loop.md")); err != nil {
+		t.Fatal(err)
+	}
 	return root
 }
 
@@ -74,6 +80,11 @@ func TestGuard(t *testing.T) {
 		{
 			name:    "dot-dot path",
 			input:   toolInput{FilePath: root + "/docs/../main.go"},
+			blocked: true,
+		},
+		{
+			name:    "markdown dangling link to missing source",
+			input:   toolInput{FilePath: root + "/docs/new.md"},
 			blocked: true,
 		},
 		{name: "relative path", input: toolInput{FilePath: "main.go"}, cwd: root, blocked: true},
@@ -140,6 +151,50 @@ func TestGuard(t *testing.T) {
 	}
 }
 
+func TestGuardOutsideGit(t *testing.T) {
+	proj := t.TempDir()
+	for _, name := range []string{"main.go", "docs/script.sh", "sub/docs/plan.md", "docs/plan.md", "docs/a/plan.md", ".orq/x.md"} {
+		path := filepath.Join(proj, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		name    string
+		file    string
+		blocked bool
+	}{
+		{name: "plan in docs", file: "docs/plan.md"},
+		{name: "nested plan in docs", file: "docs/a/plan.md"},
+		{name: "orq folder", file: ".orq/x.md"},
+		{name: "source file", file: "main.go", blocked: true},
+		{name: "script in docs", file: "docs/script.sh", blocked: true},
+		{name: "plan in a subfolder docs", file: "sub/docs/plan.md", blocked: true},
+	}
+	for _, c := range tests {
+		t.Run(c.name, func(t *testing.T) {
+			isolate(t)
+			t.Setenv("CLAUDE_PROJECT_DIR", proj)
+			if err := saveState("s1", state{On: true}); err != nil {
+				t.Fatal(err)
+			}
+			err := guard(
+				event{
+					SessionID: "s1",
+					CWD:       proj,
+					ToolInput: toolInput{FilePath: filepath.Join(proj, c.file)},
+				},
+			)
+			if c.blocked != errors.Is(err, ErrBlocked) || (!c.blocked && err != nil) {
+				t.Errorf("error = %v, blocked expected %v", err, c.blocked)
+			}
+		})
+	}
+}
+
 func TestGuardErrors(t *testing.T) {
 	root := newRepo(t)
 	tests := []struct {
@@ -160,6 +215,11 @@ func TestGuardErrors(t *testing.T) {
 			input:   toolInput{FilePath: root + "/main.go"},
 		},
 		{name: "no file path", session: "s1"},
+		{
+			name:    "link cycle in docs",
+			session: "s1",
+			input:   toolInput{FilePath: root + "/docs/loop.md"},
+		},
 	}
 	for _, c := range tests {
 		t.Run(c.name, func(t *testing.T) {
