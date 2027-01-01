@@ -48,6 +48,7 @@ JSON ou JSONC (aceita comentários `//`, `/* ... */` e vírgulas finais), lido c
 
 ```jsonc
 {
+  "$schema": "https://raw.githubusercontent.com/Diaszano/aurora/main/config.schema.json",
   // Preset usado quando nenhuma flag --preset é passada.
   "preset": "default",
   "presets": {
@@ -61,6 +62,7 @@ JSON ou JSONC (aceita comentários `//`, `/* ... */` e vírgulas finais), lido c
 
 Precedência, da maior para a menor: opções, projeto, global, embutido. A mescla é campo a campo. Um preset criado pelo usuário completa o que falta com o `default` embutido. Trocar só o `model` descarta o `effort` herdado, porque o esforço aceito depende do modelo.
 
+- `$schema`: URI opcional (ou caminho local do clone, offline) para `config.schema.json`, dando autocomplete, documentação e validação no editor. Ignorado pelo `aurora` em execução.
 - `model`: `fable`, `opus`, `sonnet`, `haiku` ou um ID que comece com `claude-`.
 - `effort`: `low`, `medium`, `high`, `xhigh`, `max` ou `none` (limpa o esforço herdado mantendo o mesmo modelo). O orquestrador não aceita `effort`: use `/effort` na sessão.
 - Chave desconhecida, papel, preset, modelo ou esforço inválido é erro com o caminho do arquivo, e o `claude` não abre. Arquivo ausente não é erro.

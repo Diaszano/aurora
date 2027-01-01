@@ -168,6 +168,16 @@ func TestLoad(t *testing.T) {
 	if got := cfg.Presets["default"]["oracle"]; got != (Choice{Model: "claude-opus-5-5", Effort: "high"}) {
 		t.Errorf("oracle = %+v", got)
 	}
+
+	const schemaURI = "https://raw.githubusercontent.com/Diaszano/aurora/main/config.schema.json"
+	withSchema := `{"$schema":"` + schemaURI + `","preset":"default"}`
+	cfg, err = Load(writeConfig(t, withSchema))
+	if err != nil {
+		t.Fatalf("Load with $schema failed: %v", err)
+	}
+	if cfg.Schema != schemaURI {
+		t.Errorf("schema = %q, want %q", cfg.Schema, schemaURI)
+	}
 }
 
 func TestLoadErrors(t *testing.T) {
@@ -177,6 +187,7 @@ func TestLoadErrors(t *testing.T) {
 		`[]`,
 		`{`,
 		`{} junk`,
+		`{"$schema":123}`,
 		`{"presetz":"x"}`,
 		`{"presets":{"":{"oracle":{"model":"opus"}}}}`,
 		`{"presets":{"x":null}}`,

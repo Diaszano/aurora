@@ -7,6 +7,7 @@
 //
 // Save to ~/.config/aurora/config.jsonc (global) or .aurora/config.jsonc (project).
 {
+  "$schema": "https://raw.githubusercontent.com/Diaszano/aurora/main/config.schema.json",
   "preset": "ultra",
   "presets": {
     // High-quality default taking advantage of 10x weekly capacity and no 5-hour cap.

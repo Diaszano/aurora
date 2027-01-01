@@ -8,6 +8,7 @@
 //
 // Save to ~/.config/aurora/config.jsonc (global) or .aurora/config.jsonc (project).
 {
+  "$schema": "https://raw.githubusercontent.com/Diaszano/aurora/main/config.schema.json",
   "preset": "pro",
   "presets": {
     // Balanced default for Pro: keeps opus strictly for high-value oracle decisions/reviews.

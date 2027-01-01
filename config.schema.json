@@ -1,0 +1,257 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/Diaszano/aurora/main/config.schema.json",
+  "title": "Aurora configuration",
+  "description": "Configuration file for aurora (orchestrator mode for Claude Code). Supports JSON (config.json) and JSONC (config.jsonc with // line comments, /* ... */ block comments, and trailing commas). Locations: global ($XDG_CONFIG_HOME/aurora/config.jsonc or .json, falling back to ~/.config/aurora/config.jsonc or .json) and project (.aurora/config.jsonc or .json at the git repository root or current directory). Having both config.json and config.jsonc in the same folder is an error. Precedence from highest to lowest: CLI flags, project config, global config, built-in presets (default, cheap). Merging is field by field; custom presets inherit omitted fields from the built-in default preset (not from global overrides to default); changing only model drops any inherited effort. Disallowed: unknown keys, empty preset names, null preset values, unknown roles (including CLI-only reviewer), invalid models or efforts, effort on orchestrator, and any prompts or commands.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "title": "JSON Schema URI",
+      "description": "Optional URI or local path pointing to config.schema.json for editor autocomplete, hover documentation, and validation. Ignored by aurora at runtime. Must be a string; non-string values are rejected.",
+      "examples": [
+        "https://raw.githubusercontent.com/Diaszano/aurora/main/config.schema.json"
+      ]
+    },
+    "preset": {
+      "title": "Active preset",
+      "description": "Name of the preset used when no --preset CLI flag is passed. Must match a built-in preset (default or cheap) or a preset defined under presets in the project or global config; otherwise aurora exits with an error at launch. Omit to fall back to the lower-precedence config or default.",
+      "default": "default",
+      "examples": [
+        "default",
+        "cheap",
+        "pro",
+        "max",
+        "ultra"
+      ],
+      "anyOf": [
+        {
+          "const": "default",
+          "description": "Built-in default preset: orchestrator=opus, explorer=haiku, oracle=opus (high), designer=sonnet (medium), executor=sonnet (medium)."
+        },
+        {
+          "const": "cheap",
+          "description": "Built-in budget preset: orchestrator=sonnet, explorer=haiku, oracle=opus (medium), designer=haiku, executor=haiku."
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of a custom preset defined under 'presets' in this file or in the global config."
+        }
+      ]
+    },
+    "presets": {
+      "type": "object",
+      "title": "Presets",
+      "description": "Map of preset names to role overrides. Empty preset names and null preset values are disallowed. Every preset in the file is validated at load time, even if it is not currently active. Built-in presets (default, cheap) are merged field by field; custom presets inherit omitted roles from the built-in default preset.",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "properties": {
+        "default": {
+          "description": "Overrides for the built-in default preset (orchestrator=opus, explorer=haiku, oracle=opus high, designer=sonnet medium, executor=sonnet medium). Merged field by field across global, project, and CLI layers.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/preset"
+            }
+          ]
+        },
+        "cheap": {
+          "description": "Overrides for the built-in cheap preset (orchestrator=sonnet, explorer=haiku, oracle=opus medium, designer=haiku, executor=haiku). Merged field by field across global, project, and CLI layers.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/preset"
+            }
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/preset"
+      }
+    }
+  },
+  "examples": [
+    {
+      "$schema": "https://raw.githubusercontent.com/Diaszano/aurora/main/config.schema.json",
+      "preset": "custom",
+      "presets": {
+        "custom": {
+          "orchestrator": {
+            "model": "opus"
+          },
+          "explorer": {
+            "model": "haiku",
+            "effort": "low"
+          },
+          "oracle": {
+            "model": "claude-opus-5-6[1m]",
+            "effort": "high"
+          },
+          "designer": {
+            "model": "sonnet",
+            "effort": "medium"
+          },
+          "executor": {
+            "model": "sonnet",
+            "effort": "none"
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "preset": {
+      "type": "object",
+      "title": "Preset definition",
+      "description": "Maps team roles to model (and, for subagents, effort) settings. Only orchestrator, explorer, oracle, designer, and executor are allowed. Note: 'reviewer' is a CLI-only alias (--reviewer) for oracle and is NOT accepted as a config key.",
+      "additionalProperties": false,
+      "properties": {
+        "orchestrator": {
+          "description": "Main Claude Code session role that plans, delegates, and verifies work. Built-in defaults: opus (default), sonnet (cheap). Accepts only model; effort is NOT accepted here (even 'none') — use /effort inside the session instead.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/orchestratorChoice"
+            }
+          ]
+        },
+        "explorer": {
+          "description": "Read-only subagent for codebase and documentation search (Edit, Write, and NotebookEdit are blocked). Built-in defaults: haiku (default), haiku (cheap).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/agentChoice"
+            }
+          ]
+        },
+        "oracle": {
+          "description": "Read-only subagent for architecture, hard debugging, and code review (Edit, Write, and NotebookEdit are blocked). Built-in defaults: opus with high effort (default), opus with medium effort (cheap).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/agentChoice"
+            }
+          ]
+        },
+        "designer": {
+          "description": "Subagent for UI/UX design and implementation. Built-in defaults: sonnet with medium effort (default), haiku (cheap).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/agentChoice"
+            }
+          ]
+        },
+        "executor": {
+          "description": "Subagent for implementation, mechanical edits, and tests. Built-in defaults: sonnet with medium effort (default), haiku (cheap).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/agentChoice"
+            }
+          ]
+        }
+      }
+    },
+    "orchestratorChoice": {
+      "type": "object",
+      "title": "Orchestrator choice",
+      "description": "Model setting for the main orchestrator session. Only 'model' is allowed. Setting 'effort' (even 'none') is disallowed and rejected by aurora; use /effort inside the session instead.",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "description": "Model for the main session. Passed via ANTHROPIC_MODEL when coming from a preset or config (so an explicit --model flag still wins).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/model"
+            }
+          ]
+        }
+      }
+    },
+    "agentChoice": {
+      "type": "object",
+      "title": "Agent choice",
+      "description": "Model and effort settings for a specialist subagent role. Only 'model' and 'effort' are allowed; prompts, commands, and tool overrides are disallowed. Changing only 'model' drops any inherited 'effort' because valid effort levels depend on the model.",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "description": "Model alias or full Claude model ID for this subagent. Changing the model without specifying effort clears any effort inherited from a lower layer.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/model"
+            }
+          ]
+        },
+        "effort": {
+          "$ref": "#/definitions/effort"
+        }
+      }
+    },
+    "model": {
+      "type": "string",
+      "title": "Model",
+      "description": "Accepted values: the aliases fable, opus, sonnet, haiku, or a full model ID matching ^claude-[A-Za-z0-9._:@\\[\\]-]+$. Non-Claude IDs, empty strings, bare 'claude-', whitespace, commas, and arbitrary text are disallowed.",
+      "oneOf": [
+        {
+          "const": "fable",
+          "title": "fable",
+          "description": "Highest-capability reasoning model alias. Included in Claude Max and Ultra (with a separate 50% weekly cap); NOT included in Claude Pro."
+        },
+        {
+          "const": "opus",
+          "title": "opus",
+          "description": "Strong planning and review model alias. Built-in default for orchestrator and oracle."
+        },
+        {
+          "const": "sonnet",
+          "title": "sonnet",
+          "description": "Balanced coding model alias. Built-in default for designer and executor (and orchestrator in cheap)."
+        },
+        {
+          "const": "haiku",
+          "title": "haiku",
+          "description": "Fast, lightweight model alias. Built-in default for explorer (and designer/executor in cheap)."
+        },
+        {
+          "type": "string",
+          "title": "Full Claude model ID",
+          "pattern": "^claude-[A-Za-z0-9._:@\\[\\]-]+$",
+          "description": "Full model ID starting with 'claude-'. Allowed characters after 'claude-': ASCII letters, digits, '.', '_', ':', '@', '[', ']', and '-'.",
+          "examples": [
+            "claude-opus-5-6",
+            "claude-opus-5-6[1m]",
+            "claude-sonnet-5-5"
+          ]
+        }
+      ]
+    },
+    "effort": {
+      "type": "string",
+      "title": "Effort",
+      "description": "Reasoning effort level for a subagent role. Allowed values: low, medium, high, xhigh, max, or none. Use 'none' to clear an effort inherited from a lower layer while keeping the same model. NOT allowed on orchestrator (use /effort in the session).",
+      "oneOf": [
+        {
+          "const": "low",
+          "description": "Lowest reasoning effort; fastest and cheapest."
+        },
+        {
+          "const": "medium",
+          "description": "Balanced reasoning effort. Built-in default for designer and executor in default, and oracle in cheap."
+        },
+        {
+          "const": "high",
+          "description": "High reasoning effort. Built-in default for oracle in default."
+        },
+        {
+          "const": "xhigh",
+          "description": "Extra-high reasoning effort for demanding architecture or debugging tasks."
+        },
+        {
+          "const": "max",
+          "description": "Maximum reasoning effort."
+        },
+        {
+          "const": "none",
+          "description": "Clears any effort inherited from a lower precedence layer while keeping the same model. Not allowed on orchestrator."
+        }
+      ]
+    }
+  }
+}

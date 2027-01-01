@@ -48,6 +48,7 @@ JSON or JSONC (supports `//` line comments, `/* ... */` block comments and trail
 
 ```jsonc
 {
+  "$schema": "https://raw.githubusercontent.com/Diaszano/aurora/main/config.schema.json",
   // Choose which preset runs when no --preset flag is passed.
   "preset": "default",
   "presets": {
@@ -61,6 +62,7 @@ JSON or JSONC (supports `//` line comments, `/* ... */` block comments and trail
 
 Precedence, from highest to lowest: options, project, global, built-in. Merging is field by field. A preset you create takes anything it leaves out from the built-in `default`. Changing only the `model` drops the inherited `effort`, because the accepted effort depends on the model.
 
+- `$schema`: optional URI (or local clone path when offline) pointing to `config.schema.json` for editor autocomplete, hover docs, and validation. Ignored by `aurora` at runtime.
 - `model`: `fable`, `opus`, `sonnet`, `haiku`, or an ID starting with `claude-`.
 - `effort`: `low`, `medium`, `high`, `xhigh`, `max`, or `none` (clears an inherited effort while keeping the same model). The orchestrator does not accept `effort`: use `/effort` in the session.
 - An unknown key, or an invalid role, preset, model or effort, is an error that shows the file path, and `claude` does not open. A missing file is not an error.

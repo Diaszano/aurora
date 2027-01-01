@@ -22,6 +22,11 @@ var Agents embed.FS
 //go:embed templates/*.jsonc
 var Templates embed.FS
 
+// ConfigSchema is the JSON Schema for config.json and config.jsonc.
+//
+//go:embed config.schema.json
+var ConfigSchema string
+
 //go:embed plugin/.claude-plugin/plugin.json
 var manifest []byte
 
