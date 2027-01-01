@@ -25,6 +25,7 @@ type Preset map[string]Choice
 
 // Config is the content of a config file; Path is the source file and does not come from the JSON.
 type Config struct {
+	Schema  string            `json:"$schema,omitempty"`
 	Preset  string            `json:"preset,omitempty"`
 	Presets map[string]Preset `json:"presets,omitempty"`
 	Path    string            `json:"-"`

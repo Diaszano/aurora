@@ -1,6 +1,7 @@
 package aurora_test
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -23,6 +24,17 @@ func TestEmbedded(t *testing.T) {
 	for _, name := range []string{"pro.jsonc", "max.jsonc", "ultra.jsonc"} {
 		if _, err := aurora.Templates.ReadFile("templates/" + name); err != nil {
 			t.Errorf("missing embedded template %s: %v", name, err)
+		}
+	}
+	if !json.Valid([]byte(aurora.ConfigSchema)) {
+		t.Error("ConfigSchema is not valid JSON")
+	}
+	for _, want := range []string{
+		"http://json-schema.org/draft-07/schema#",
+		"https://raw.githubusercontent.com/Diaszano/aurora/main/config.schema.json",
+	} {
+		if !strings.Contains(aurora.ConfigSchema, want) {
+			t.Errorf("ConfigSchema missing %q", want)
 		}
 	}
 }
