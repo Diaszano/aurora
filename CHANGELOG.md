@@ -1,3 +1,9 @@
+## [0.3.0](https://github.com/Diaszano/orq/compare/v0.2.0...v0.3.0) (2027-01-01)
+
+### Features
+
+* open claude with a team of specialists ([#3](https://github.com/Diaszano/orq/issues/3)) ([5606246](https://github.com/Diaszano/orq/commit/5606246e787ba44c4d79e8f0647db32550e9f014))
+
 ## [0.2.0](https://github.com/Diaszano/orq/compare/v0.1.0...v0.2.0) (2026-12-31)
 
 ### Features
