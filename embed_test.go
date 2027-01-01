@@ -13,6 +13,6 @@ func TestEmbedded(t *testing.T) {
 		t.Errorf("SKILL.md inesperado: %.40q", orq.Skill)
 	}
 	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(orq.Version()) {
-		t.Errorf("versão = %q", orq.Version())
+		t.Errorf("version = %q", orq.Version())
 	}
 }

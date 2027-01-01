@@ -1,4 +1,4 @@
-// Package orq embute no binário a skill e a versão do plugin.
+// Package orq embeds the skill and the plugin version in the binary.
 package orq
 
 import (
@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 )
 
-// Skill é o SKILL.md do plugin, com as regras que o hook injeta na sessão.
+// Skill is the plugin's SKILL.md, with the rules the hook injects into the session.
 //
 //go:embed plugin/skills/orq/SKILL.md
 var Skill string
 
-// Agents são os arquivos de agente do plugin, em plugin/agents.
+// Agents are the plugin's agent files, in plugin/agents.
 //
 //go:embed plugin/agents/*.md
 var Agents embed.FS
@@ -19,7 +19,7 @@ var Agents embed.FS
 //go:embed plugin/.claude-plugin/plugin.json
 var manifest []byte
 
-// Version devolve a versão do plugin, gravada no release em plugin.json.
+// Version returns the plugin version, written to plugin.json at release.
 func Version() string {
 	var m struct {
 		Version string `json:"version"`

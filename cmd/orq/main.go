@@ -1,4 +1,4 @@
-// Comando orq abre o Claude Code em modo orquestrador: orq [modelos] [argumentos do claude].
+// Command orq opens Claude Code in orchestrator mode: orq [models] [claude arguments].
 package main
 
 import (
@@ -11,30 +11,30 @@ import (
 	"github.com/Diaszano/orq/internal/launch"
 )
 
-const usage = `orq abre o Claude Code em modo orquestrador.
+const usage = `orq opens Claude Code in orchestrator mode.
 
-Uso:
-  orq [orquestrador [executor]] [opções] [argumentos do claude]
+Usage:
+  orq [orchestrator [executor]] [options] [claude arguments]
 
-Opções:
-  --preset <nome>           time do preset: padrao ou barato, ou um da config (padrão: padrao)
-  --orquestrador <modelo>   quem pensa e delega
-  --explorer <modelo>       busca no código e na documentação
-  --oracle <modelo>         arquitetura, debug difícil e review
-  --reviewer <modelo>       sinônimo de --oracle; vale o último dos dois
-  --designer <modelo>       interface e UX, com implementação
-  --executor <modelo>       implementação, tarefas mecânicas e testes
-  -h, --help                mostra esta ajuda
-  -v, --version             mostra a versão do orq
+Options:
+  --preset <name>           the preset team: default or cheap, or one from the config (default: default)
+  --orchestrator <model>    plans and delegates
+  --explorer <model>        searches the code and the documentation
+  --oracle <model>          architecture, hard debugging and review
+  --reviewer <model>        alias of --oracle; the last of the two wins
+  --designer <model>        UI and UX, with implementation
+  --executor <model>        implementation, mechanical tasks and tests
+  -h, --help                shows this help
+  -v, --version             shows the orq version
 
-Modelos: fable, opus, sonnet e haiku. Todos aceitam também um ID completo, como claude-opus-5-6.
+Models: fable, opus, sonnet and haiku. All also accept a full ID, such as claude-opus-5-6.
 
-Configuração: ~/.config/orq/config.json (global) e .orq/config.json na raiz do repositório (projeto). As opções vencem a config.
+Configuration: ~/.config/orq/config.json (global) and .orq/config.json at the root of the repository (project). Options win over the config.
 
-Exemplos:
-  orq --preset barato
+Examples:
+  orq --preset cheap
   orq --oracle fable --executor claude-sonnet-5-5
-O resto vai intacto para o claude. Para a ajuda e a versão dele, use claude --help e claude --version.
+The rest goes unchanged to claude. For its help and version, use claude --help and claude --version.
 `
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {

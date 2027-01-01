@@ -1,7 +1,7 @@
 {
   "name": "orq",
   "version": "0.3.0",
-  "description": "Modo orquestrador para o Claude Code: um modelo planeja e delega a um time de especialistas.",
+  "description": "Orchestrator mode for Claude Code: one model plans and delegates to a team of specialists.",
   "author": { "name": "Diaszano" },
   "repository": "https://github.com/Diaszano/orq"
 }

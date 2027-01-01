@@ -26,10 +26,10 @@ func TestRunOwnCommands(t *testing.T) {
 	for _, tt := range tests {
 		var stdout, stderr strings.Builder
 		if code := run([]string{tt.arg}, strings.NewReader(""), &stdout, &stderr); code != 0 {
-			t.Errorf("%s: código = %d, stderr = %q", tt.arg, code, stderr.String())
+			t.Errorf("%s: code = %d, stderr = %q", tt.arg, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), tt.want) {
-			t.Errorf("%s: stdout = %q, esperado conter %q", tt.arg, stdout.String(), tt.want)
+			t.Errorf("%s: stdout = %q, expected to contain %q", tt.arg, stdout.String(), tt.want)
 		}
 	}
 }
@@ -42,8 +42,8 @@ func TestRunPassesThrough(t *testing.T) {
 	for _, args := range [][]string{nil, {"-p", "--version"}, {"-p", "--help"}, {"-p", "hook"}} {
 		var stdout, stderr strings.Builder
 		code := run(args, strings.NewReader(""), &stdout, &stderr)
-		if code != 2 || !strings.Contains(stderr.String(), "não encontrei o comando claude") {
-			t.Errorf("%q: código = %d, stderr = %q", args, code, stderr.String())
+		if code != 2 || !strings.Contains(stderr.String(), "claude command not found") {
+			t.Errorf("%q: code = %d, stderr = %q", args, code, stderr.String())
 		}
 	}
 }
@@ -52,7 +52,7 @@ func TestRunHookError(t *testing.T) {
 	var stdout, stderr strings.Builder
 	code := run([]string{"hook"}, strings.NewReader("{"), &stdout, &stderr)
 	if code != 1 || stdout.String() != "" || !strings.HasPrefix(stderr.String(), "orq: ") {
-		t.Errorf("código = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
+		t.Errorf("code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
 	}
 }
 
@@ -89,11 +89,11 @@ func TestHookCommand(t *testing.T) {
 		env  []string
 		want string
 	}{
-		{"sessão do orq", fake, []string{team}, "1 hook\n"},
-		{"claude comum", fake, nil, ""},
-		{"só ORQ_EXECUTOR não liga", fake, []string{"ORQ_EXECUTOR=haiku"}, ""},
-		{"sem orq no PATH", empty, []string{team}, ""},
-		{"já dentro do hook", fake, []string{team, "ORQ_HOOK=1"}, ""},
+		{"orq session", fake, []string{team}, "1 hook\n"},
+		{"plain claude", fake, nil, ""},
+		{"ORQ_EXECUTOR alone does not enable", fake, []string{"ORQ_EXECUTOR=haiku"}, ""},
+		{"no orq in PATH", empty, []string{team}, ""},
+		{"already inside the hook", fake, []string{team, "ORQ_HOOK=1"}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -105,7 +105,7 @@ func TestHookCommand(t *testing.T) {
 				t.Fatal(err)
 			}
 			if string(out) != tt.want {
-				t.Errorf("saída = %q, esperada %q", out, tt.want)
+				t.Errorf("output = %q, expected %q", out, tt.want)
 			}
 		})
 	}

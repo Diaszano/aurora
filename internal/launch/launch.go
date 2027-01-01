@@ -1,4 +1,4 @@
-// Package launch monta a linha do claude a partir dos argumentos do orq e a executa.
+// Package launch builds the claude command line from the orq arguments and runs it.
 package launch
 
 import (
@@ -20,7 +20,7 @@ type launch struct {
 }
 
 var roleFlags = map[string]string{
-	"--orquestrador": team.Orchestrator,
+	"--orchestrator": team.Orchestrator,
 	"--explorer":     "explorer",
 	"--oracle":       "oracle",
 	"--reviewer":     "oracle",
@@ -51,7 +51,7 @@ func parse(args []string) (launch, error) {
 		name, value, hasValue := strings.Cut(arg, "=")
 		if name == "--agents" {
 			return launch{}, errors.New(
-				"o orq já define --agents com o time; para usar os teus agentes, abra o claude direto",
+				"orq already sets --agents with the team; to use your own agents, open claude directly",
 			)
 		}
 		if name != "--preset" && roleFlags[name] == "" {
@@ -63,14 +63,14 @@ func parse(args []string) (launch, error) {
 		}
 		if name == "--preset" {
 			if value == "" {
-				return launch{}, errors.New("--preset precisa de um nome de preset")
+				return launch{}, errors.New("--preset needs a preset name")
 			}
 			l.preset = value
 			continue
 		}
 		if !team.IsModel(value) {
 			return launch{}, fmt.Errorf(
-				"modelo inválido para %s: %q (use %s, ou um ID que comece com claude-)",
+				"invalid model for %s: %q (use %s, or an ID starting with claude-)",
 				name,
 				value,
 				strings.Join(team.Aliases, ", "),
@@ -97,7 +97,7 @@ func (l launch) command(p team.Preset) ([]string, []string, error) {
 	return append(args, l.args...), env, nil
 }
 
-// MergeEnv devolve base com as variáveis de extra no lugar das que tiverem a mesma chave.
+// MergeEnv returns base with the variables in extra replacing those with the same key.
 func MergeEnv(base, extra []string) []string {
 	merged := slices.DeleteFunc(slices.Clone(base), func(kv string) bool {
 		key, _, _ := strings.Cut(kv, "=")
@@ -118,7 +118,7 @@ func envValue(environ []string, key string) string {
 	return ""
 }
 
-// Run interpreta os argumentos do orq e troca o processo pelo claude, com o ambiente environ.
+// Run interprets the orq arguments and replaces the process with claude, using the environ environment.
 func Run(cliArgs, environ []string) error {
 	l, err := parse(cliArgs)
 	if err != nil {
@@ -144,7 +144,7 @@ func Run(cliArgs, environ []string) error {
 	}
 	claude, err := exec.LookPath("claude")
 	if err != nil {
-		return errors.New("não encontrei o comando claude no PATH")
+		return errors.New("claude command not found in PATH")
 	}
 	args, env, err := l.command(p)
 	if err != nil {

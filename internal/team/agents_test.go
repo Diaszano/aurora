@@ -29,10 +29,10 @@ func TestAgentsMatchDefaultPreset(t *testing.T) {
 			t.Errorf("%s: name = %q", role, front["name"])
 		}
 		if front["description"] == "" {
-			t.Errorf("%s: descrição vazia", role)
+			t.Errorf("%s: empty description", role)
 		}
 		if front["model"] != defaults[role].Model || front["effort"] != defaults[role].Effort {
-			t.Errorf("%s: frontmatter %q/%q, padrao %q/%q",
+			t.Errorf("%s: frontmatter %q/%q, default %q/%q",
 				role, front["model"], front["effort"], defaults[role].Model, defaults[role].Effort)
 		}
 		if front["disallowedTools"] != disallowed[role] {
@@ -84,7 +84,7 @@ func TestAgentsJSON(t *testing.T) {
 		desc, _ := a["description"].(string)
 		prompt, _ := a["prompt"].(string)
 		if desc == "" || prompt == "" {
-			t.Errorf("%s sem descrição ou prompt", name)
+			t.Errorf("%s without a description or prompt", name)
 		}
 		if strings.Contains(prompt, "---") || strings.Contains(prompt, "model:") {
 			t.Errorf("%s: prompt vaza o frontmatter", name)
@@ -94,14 +94,14 @@ func TestAgentsJSON(t *testing.T) {
 
 func TestParseAgent(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"sem abertura", "name: x\n---\nbody", "sem frontmatter"},
-		{"sem fechamento", "---\nname: x\nbody", "sem fechamento"},
-		{"linha sem separador", "---\nname x\n---\nbody", `"name x"`},
+		{"no opening", "name: x\n---\nbody", "no frontmatter"},
+		{"no closing", "---\nname: x\nbody", "no closing"},
+		{"line without separator", "---\nname x\n---\nbody", `"name x"`},
 	}
 	for _, c := range cases {
 		_, _, err := parseAgent(c.src)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: erro %v, esperado conter %q", c.name, err, c.want)
+			t.Errorf("%s: err %v, expected to contain %q", c.name, err, c.want)
 		}
 	}
 }
@@ -128,6 +128,6 @@ func TestAgentFiles(t *testing.T) {
 	slices.Sort(names)
 	slices.Sort(want)
 	if !slices.Equal(names, want) {
-		t.Errorf("plugin/agents = %q, esperado um arquivo por papel: %q", names, want)
+		t.Errorf("plugin/agents = %q, expected one file per role: %q", names, want)
 	}
 }

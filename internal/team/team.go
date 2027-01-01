@@ -1,4 +1,4 @@
-// Package team define o time do orq: papéis, modelos, presets e config.
+// Package team defines the orq team: roles, models, presets and config.
 package team
 
 import (
@@ -6,19 +6,19 @@ import (
 	"slices"
 )
 
-// Aliases são os atalhos de modelo, na ordem em que aparecem na ajuda.
+// Aliases are the model shortcuts, in the order they appear in the help.
 var Aliases = []string{"fable", "opus", "sonnet", "haiku"}
 
-// IsAlias diz se s é um dos atalhos de Aliases.
+// IsAlias reports whether s is one of the Aliases shortcuts.
 func IsAlias(s string) bool { return slices.Contains(Aliases, s) }
 
-// Orchestrator é o papel da sessão principal, que não é um agente.
+// Orchestrator is the role of the main session, which is not an agent.
 const Orchestrator = "orchestrator"
 
-// Roles são os papéis de agente, na ordem em que aparecem nos presets e no formato.
+// Roles are the agent roles, in the order they appear in presets and in the format.
 var Roles = []string{"explorer", "oracle", "designer", "executor"}
 
 var modelID = regexp.MustCompile(`^claude-[A-Za-z0-9._:@\[\]-]+$`)
 
-// IsModel diz se s é um atalho de Aliases ou um ID de modelo que começa com claude-.
+// IsModel reports whether s is an Aliases shortcut or a model ID starting with claude-.
 func IsModel(s string) bool { return IsAlias(s) || modelID.MatchString(s) }
