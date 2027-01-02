@@ -165,6 +165,7 @@ Upgrading from `orq` (≤ 0.5.0)? See [docs/migration-from-orq.md](docs/migratio
 mise install                 # tools from mise.toml
 mise run hooks               # installs the git hooks, once per clone
 mise run ci                  # everything CI runs; spends no tokens
+mise run snapshot            # local release dry run into dist/ (nothing is published)
 mise run plugin-validate     # needs Claude Code
 ```
 

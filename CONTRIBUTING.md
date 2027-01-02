@@ -23,6 +23,7 @@ mise run test             # race tests for packages changed since origin/main
 mise run coverage         # race tests for all packages with 80% minimum coverage
 mise run hygiene          # file and security checks from hk.pkl over the repo
 mise run vuln             # govulncheck vulnerability scan
+mise run snapshot         # local GoReleaser dry run into dist/ (nothing is published)
 mise run plugin-validate  # validates plugin manifests (requires Claude Code)
 ```
 

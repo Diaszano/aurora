@@ -15,11 +15,13 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      security-events: write
     uses: Diaszano/workflows/.github/workflows/security.yml@v2
     with:
       runs-on: ${{ vars.RUNNER_LABELS || 'ubuntu-latest' }}
-      # CodeQL and Dependency Review need a paid license in private repositories.
-      codeql-languages: ''
-      dependency-review: false
       # Gitleaks runs without generic exclusions; any false positive must be reviewed individually.
       gitleaks: true
+      dependency-review: true
+      codeql-languages: go
+      # The build installs the Go version of mise.toml, which CodeQL may not ship yet.
+      codeql-build: go build ./...
