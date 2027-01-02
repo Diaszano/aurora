@@ -23,7 +23,7 @@ var ErrBlocked error = blockedError{}
 type blockedError struct{}
 
 func (blockedError) Error() string {
-	return "orchestrator mode is on, so this session does not edit project files. Delegate this change to aurora:executor, or to aurora:designer for interface work. Only .aurora/ and Markdown files in docs/ are yours to edit. Do not make the change through Bash or another tool. The user can turn the mode off with /aurora off."
+	return "orchestrator mode is on, so this session does not edit project files. Delegate this change to aurora:executor, or to aurora:designer for interface work. Only .aurora/, Markdown files in docs/, and Claude's projects/ and plans/ folders are yours to edit. Do not make the change through Bash or another tool. The user can turn the mode off with /aurora off."
 }
 
 func guard(in event, env Env) error {

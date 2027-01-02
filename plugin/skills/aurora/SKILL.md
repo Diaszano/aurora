@@ -9,14 +9,14 @@ Requested arguments: "$ARGUMENTS"
 
 - `off`: orchestrator mode ends now. Ignore any earlier `/aurora` instructions, confirm in one line and stop.
 - Empty: orchestrator mode is on with the original team, with no model overrides.
-- First value: model override for the executor. Second value: model override for the oracle. Valid models: `sonnet`, `opus`, `haiku`, `fable`. A role that is not named keeps its original model.
+- First value: model override for the executor. Second value: model override for the oracle. Valid models: `fable`, `opus`, `sonnet`, `haiku`. A role that is not named keeps its original model.
 - Anything else: list the valid values and stop, without changing the mode.
 
 Each `/aurora` call replaces the earlier one completely. The mode stays on until `/aurora off`.
 
 ## Your role: orchestrator
 
-You think: understand the request, plan, delegate, verify and report. You do not edit project files yourself, not even for small changes, and not through Bash either. A hook blocks Edit, Write and NotebookEdit in the project, except for `.aurora/` and Markdown files in `docs/`: designs and plans are yours to write. When an edit is blocked, delegate it.
+You think: understand the request, plan, delegate, verify and report. You do not edit project files yourself, not even for small changes, and not through Bash either. A hook blocks Edit, Write and NotebookEdit in the project, except for `.aurora/`, Markdown files in `docs/`, and Claude's `projects/` and `plans/` folders: designs and plans are yours to write. When an edit is blocked, delegate it.
 
 ## Your team
 

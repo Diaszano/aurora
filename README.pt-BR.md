@@ -1,5 +1,9 @@
 # aurora
 
+[![CI](https://github.com/Diaszano/aurora/actions/workflows/ci.yml/badge.svg)](https://github.com/Diaszano/aurora/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Diaszano/aurora)](https://github.com/Diaszano/aurora/releases)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-blue)](LICENSE)
+
 [English](README.md)
 
 Modo orquestrador para o Claude Code: um modelo planeja e delega a um time de especialistas.
@@ -15,7 +19,7 @@ aurora --version                                       # mostra a versão
 aurora template [pro|max|ultra]                        # imprime um template de config (JSONC)
 ```
 
-Modelos: `fable`, `opus`, `sonnet` e `haiku`. Todas as opções e os dois atalhos também aceitam o ID completo, como `claude-opus-5-6`.
+Modelos: `fable`, `opus`, `sonnet` e `haiku`. As opções da CLI, os atalhos e os arquivos de config também aceitam o ID completo, como `claude-opus-5-6`.
 
 Dentro de uma sessão:
 
@@ -24,7 +28,7 @@ Dentro de uma sessão:
 /aurora off            desliga
 ```
 
-O orquestrador em uso é o modelo da sessão; para trocá-lo no meio, use `/model`.
+O `/aurora` aceita apenas os quatro aliases curtos (`fable`, `opus`, `sonnet`, `haiku`) ou `off`; IDs completos `claude-*` são aceitos apenas nas opções da CLI, atalhos e arquivos de config. O orquestrador em uso é o modelo da sessão; para trocá-lo no meio, use `/model`.
 
 ## O time
 
@@ -88,44 +92,61 @@ Os arquivos originais ficam em `templates/pro.jsonc`, `templates/max.jsonc` e `t
 
 ## Instalação
 
+Suportado em **macOS e Linux**. Tanto o binário `aurora` (no `PATH`) quanto o plugin do Claude Code são obrigatórios, na mesma versão.
+
+### 1. Binário
+
+Escolha um método:
+
+- **Homebrew**:
+
+  ```bash
+  brew install --cask diaszano/tap/aurora
+  ```
+
+- **mise**:
+
+  ```bash
+  mise use -g github:Diaszano/aurora
+  ```
+
+- **A partir do código-fonte**:
+
+  ```bash
+  git clone https://github.com/Diaszano/aurora.git
+  cd aurora
+  go build -o ~/.local/bin/aurora ./cmd/aurora
+  ```
+
+### 2. Plugin do Claude Code
+
+Pelo GitHub:
+
 ```bash
-git clone git@github.com:Diaszano/aurora.git
-cd aurora
-claude plugin marketplace add "$PWD"
+claude plugin marketplace add Diaszano/aurora
 claude plugin install aurora@aurora
-go build -o ~/.local/bin/aurora ./cmd/aurora
 ```
 
-O plugin leva a skill, os agentes e o hook. O comando `aurora` do terminal é o binário Go do último passo, porque plugins não criam comandos no shell. Só funciona em macOS e Linux.
+Ao desenvolver a partir de um clone local, passe `"$PWD"`: `claude plugin marketplace add "$PWD"`.
 
-O plugin e o binário precisam ser da mesma versão, e o `aurora` precisa estar no `PATH`. Sem ele, o modo não liga.
+O plugin leva a skill, os agentes e o hook. O comando `aurora` do terminal é o binário Go do passo 1, porque plugins não criam comandos no shell. Sem o `aurora` no `PATH`, o modo não liga.
 
-## Vindo do orq
+### Atualização
 
-O projeto se chamava `orq` até a 0.5.0. Nenhum nome antigo funciona.
+Atualize o binário e o plugin juntos e abra uma sessão nova:
 
-Feche as sessões abertas do Claude Code antes. Sem o binário antigo, elas perdem a proteção de edição sem nenhuma mensagem. Depois rode estes comandos:
+- Binário: `brew upgrade --cask aurora`, `mise upgrade github:Diaszano/aurora` ou `git pull && go build -o ~/.local/bin/aurora ./cmd/aurora`.
+- Plugin: `claude plugin marketplace update aurora && claude plugin update aurora@aurora` (quando instalado a partir de um clone local, `git pull` já atualiza os arquivos do plugin).
 
-```bash
-claude plugin uninstall orq@orq
-claude plugin marketplace remove orq
-rm -f ~/.local/bin/orq
-```
-
-Depois:
-
-1. Se você tem config global, mova-a antes de abrir o `aurora` pela primeira vez: `mv ~/.config/orq ~/.config/aurora`. Com `XDG_CONFIG_HOME` definido, as pastas ficam dentro dele. Sem isso, o `aurora` abre com o time `default` e não avisa.
-2. Em cada projeto com config, renomeie `.orq/` para `.aurora/`.
-3. Siga a instalação acima, em um clone novo. O clone antigo do `orq` pode ser apagado depois.
-4. Abra uma sessão nova.
+Vindo do `orq` (≤ 0.5.0)? Veja [docs/migration-from-orq.md](docs/migration-from-orq.md).
 
 ## Como funciona
 
 1. O comando `aurora` (`cmd/aurora`) lê as opções e a config, monta o time e abre o `claude` com `--agents` (um agente por papel, com o modelo e o esforço do time) e com `AURORA_TEAM` no ambiente, uma lista `papel=modelo`. Os outros argumentos vão intactos. O modelo do orquestrador vai em `--model` quando veio de uma opção ou do atalho, e em `ANTHROPIC_MODEL` quando veio de um preset ou da config, para que um `--model` do usuário continue vencendo. Um `ANTHROPIC_MODEL` já exportado no shell perde para o do preset. O `aurora` é substituído pelo `claude` (exec), que fica com o terminal, os sinais e o código de saída.
 2. O hook chama `aurora hook`, que lê o estado da sessão e injeta as regras do `SKILL.md` embutido no binário. Um `claude` comum, sem `/aurora` nem `AURORA_TEAM`, não recebe regras nem bloqueio. O estado de cada sessão é um arquivo em `<diretório de cache do usuário>/aurora/sessions/<id da sessão>.json`: `~/Library/Caches` no macOS, `$XDG_CACHE_HOME` ou `~/.cache` no Linux. Arquivos com mais de 30 dias são apagados quando uma sessão começa. Depois de editar o `SKILL.md`, refaça o `go build`.
-   - `SessionStart`: com `AURORA_TEAM`, liga o modo, também ao retomar uma sessão que tinha `/aurora off`. Também esconde `AURORA_TEAM` do Bash da sessão, para que um `claude` aberto de dentro não herde o modo. Depois da compactação, injeta as regras de novo com a última escolha do `/aurora`, também em um `claude` comum em que o `/aurora` foi usado.
+   - `SessionStart`: com `AURORA_TEAM`, liga o modo, também ao retomar uma sessão que tinha `/aurora off`. Esconde `AURORA_TEAM` do Bash da sessão, para que um `claude` aberto de dentro não herde o modo, e remove `ANTHROPIC_MODEL` (e `AURORA_UNSET_MODEL`) quando o `aurora` injetou o modelo por preset ou config (`AURORA_UNSET_MODEL=1`). Em um `claude` comum, `/clear` apaga o estado salvo. Depois da compactação, injeta as regras de novo com a última escolha do `/aurora`, também em um `claude` comum em que o `/aurora` foi usado. Quando as versões do binário e do plugin diferem, injeta um aviso.
    - `/aurora` e `/aurora off`: o hook grava a escolha. Argumentos inválidos não mudam nada.
-   - `PreToolUse`: bloqueia `Edit`, `Write` e `NotebookEdit` feitos pela sessão principal dentro do projeto. Ficam livres: subagentes, `.aurora/`, Markdown em `docs/` (na raiz do repositório git ou da worktree que contém o arquivo, ou na raiz do projeto fora do git) e tudo fora do projeto. Se o hook falhar, a edição passa e o erro aparece.
+   - `PreToolUse`: bloqueia `Edit`, `Write` e `NotebookEdit` feitos pela sessão principal dentro do projeto. Ficam livres: subagentes, `.aurora/`, Markdown em `docs/` (na raiz do repositório git ou da worktree que contém o arquivo, ou na raiz do projeto fora do git), `projects/` e `plans/` dentro de `CLAUDE_CONFIG_DIR` (ou `~/.claude`) e tudo fora do projeto. Se o hook falhar, a edição passa e o erro aparece.
 3. O orquestrador delega para `aurora:explorer`, `aurora:oracle`, `aurora:designer` e `aurora:executor`, cada um com o modelo do time.
 
 ## Limites
@@ -147,4 +168,8 @@ mise run ci                  # tudo o que o CI roda; não gasta tokens
 mise run plugin-validate     # precisa do Claude Code
 ```
 
-O release grava a versão em `plugin/.claude-plugin/plugin.json`. O Claude Code lê o plugin direto da pasta do clone, então não há `plugin update` a rodar. Para atualizar os dois juntos: `git pull && go build -o ~/.local/bin/aurora ./cmd/aurora`, e abrir uma sessão nova.
+Veja [CONTRIBUTING.md](CONTRIBUTING.md) para diretrizes e padrões de código, e [docs/README.md](docs/README.md) para o índice de documentação e visão geral da arquitetura.
+
+## Licença
+
+Licenciado sob [MITNC-1.1 (MIT + No Capture License v1.1)](LICENSE) ([the-shop/mitnc](https://github.com/the-shop/mitnc)). Trata-se de uma licença source-available: `NC` significa *No Capture* (não Non-Commercial), portanto o uso pessoal e comercial comum é permitido para partes não excluídas (*non-Excluded Parties*).

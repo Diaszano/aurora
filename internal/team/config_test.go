@@ -71,16 +71,16 @@ func TestIsModel(t *testing.T) {
 	}
 }
 
-func TestGlobalConfig(t *testing.T) {
+func TestGlobalConfigDir(t *testing.T) {
 	cases := []struct{ xdg, home, want string }{
-		{"/x", "/h", "/x/aurora/config.json"},
-		{"", "/h", "/h/.config/aurora/config.json"},
-		{"relative", "/h", "/h/.config/aurora/config.json"},
+		{"/x", "/h", "/x/aurora"},
+		{"", "/h", "/h/.config/aurora"},
+		{"relative", "/h", "/h/.config/aurora"},
 		{"", "", ""},
 	}
 	for _, c := range cases {
-		if got := GlobalConfig(c.xdg, c.home); got != c.want {
-			t.Errorf("GlobalConfig(%q, %q) = %q, expected %q", c.xdg, c.home, got, c.want)
+		if got := GlobalConfigDir(c.xdg, c.home); got != c.want {
+			t.Errorf("GlobalConfigDir(%q, %q) = %q, want %q", c.xdg, c.home, got, c.want)
 		}
 	}
 }
@@ -120,7 +120,7 @@ func TestRoot(t *testing.T) {
 	}
 }
 
-func TestProjectConfig(t *testing.T) {
+func TestProjectConfigDir(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, ".git"), 0o755); err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func TestProjectConfig(t *testing.T) {
 	if err := os.MkdirAll(inside, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := ProjectConfig(inside); got != filepath.Join(root, ".aurora", "config.json") {
+	if got := ProjectConfigDir(inside); got != filepath.Join(root, ".aurora") {
 		t.Errorf("with .git directory: %q", got)
 	}
 
@@ -137,12 +137,12 @@ func TestProjectConfig(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(file, ".git"), []byte("gitdir: x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := ProjectConfig(file); got != filepath.Join(file, ".aurora", "config.json") {
+	if got := ProjectConfigDir(file); got != filepath.Join(file, ".aurora") {
 		t.Errorf("with .git file: %q", got)
 	}
 
 	bare := t.TempDir()
-	if got := ProjectConfig(bare); got != filepath.Join(bare, ".aurora", "config.json") {
+	if got := ProjectConfigDir(bare); got != filepath.Join(bare, ".aurora") {
 		t.Errorf("without .git: %q", got)
 	}
 }

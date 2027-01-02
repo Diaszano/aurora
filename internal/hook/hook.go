@@ -154,7 +154,7 @@ func versionWarning(pluginRoot string) string {
 	}
 	return fmt.Sprintf(
 		"Warning: aurora binary (%s) and plugin (%s) versions differ; "+
-			"rebuild the binary from the plugin directory.",
+			"update both the plugin and the binary (brew, mise, or go build).",
 		binVersion,
 		m.Version,
 	)
